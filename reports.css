@@ -1,0 +1,67 @@
+/* =========================================================
+   REPORTS.CSS — Consultation d'un compte rendu
+   ========================================================= */
+
+.report-doc{
+  max-width:920px; margin:0 auto;
+  padding:2rem 2.2rem;
+}
+.report-doc-header{
+  display:flex; justify-content:space-between; align-items:flex-start;
+  gap:1rem; padding-bottom:1.2rem; margin-bottom:1.4rem;
+  border-bottom:2px solid var(--pine-800);
+}
+.report-doc-header .validated-flag{
+  display:inline-flex; align-items:center; gap:.4rem;
+  background:var(--status-valide); color:#fff;
+  font-size:.75rem; font-weight:700; letter-spacing:.02em;
+  padding:.3rem .7rem; border-radius:999px; margin-bottom:.5rem;
+}
+.report-doc-header .validated-flag.pending{ background:var(--status-avalider); }
+.report-doc-header .validated-flag.draft{ background:var(--ink-500); }
+.report-doc-title h1{ margin-bottom:.2rem; }
+.report-doc-actions{ display:flex; gap:.5rem; flex-shrink:0; }
+
+.report-info-grid{
+  display:grid; grid-template-columns:repeat(3,1fr);
+  gap:.8rem 1.4rem; margin-bottom:1.6rem;
+  padding:1rem 1.1rem; background:var(--pine-100); border-radius:var(--radius-md);
+}
+@media (max-width:700px){ .report-info-grid{ grid-template-columns:repeat(2,1fr); } }
+.report-info-grid .info-item .info-label{ font-size:.7rem; text-transform:uppercase; letter-spacing:.03em; color:var(--ink-500); display:block; }
+.report-info-grid .info-item .info-value{ font-weight:600; color:var(--pine-900); }
+
+.report-block{ margin-bottom:1.7rem; }
+.report-block h2{
+  font-size:1.08rem; padding-bottom:.4rem; margin-bottom:.8rem;
+  border-bottom:1px solid var(--line);
+}
+.report-block p{ white-space:pre-wrap; }
+
+.report-photos-grid{
+  display:grid; grid-template-columns:repeat(3,1fr); gap:.8rem;
+}
+.report-photos-grid figure{ margin:0; }
+.report-photos-grid img{
+  width:100%; aspect-ratio:4/3; object-fit:cover;
+  border-radius:var(--radius-sm); border:1px solid var(--line);
+  cursor:zoom-in;
+}
+.report-photos-grid figcaption{ font-size:.75rem; color:var(--ink-500); margin-top:.3rem; }
+
+.validation-strip{
+  margin-top:1.8rem; padding:1rem 1.1rem;
+  border:1px solid var(--line); border-radius:var(--radius-md);
+  background:var(--sky-100);
+  display:flex; flex-wrap:wrap; gap:1.2rem; justify-content:space-between;
+}
+.validation-strip .v-item .v-label{ font-size:.72rem; color:var(--ink-500); display:block; }
+.validation-strip .v-item .v-value{ font-weight:600; color:var(--pine-900); }
+
+@media print{
+  .sidebar, .topbar, .form-footer-bar, .report-doc-actions, .sidebar-overlay{ display:none !important; }
+  .main{ margin-left:0 !important; }
+  .content{ padding:0 !important; }
+  .report-doc{ max-width:100%; padding:0; }
+  body{ background:#fff; }
+}

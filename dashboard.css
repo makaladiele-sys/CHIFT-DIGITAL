@@ -1,0 +1,71 @@
+/* =========================================================
+   DASHBOARD.CSS — Tableau de bord & cartes de mission
+   ========================================================= */
+
+.mission-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(300px,1fr));
+  gap:1rem;
+}
+
+.mission-card{
+  padding:1.05rem 1.1rem;
+  border-left:4px solid var(--line-strong);
+  display:flex;
+  flex-direction:column;
+  gap:.55rem;
+}
+.mission-card[data-status="a_faire"]{ border-left-color:var(--status-afaire); }
+.mission-card[data-status="en_cours"]{ border-left-color:var(--status-encours); }
+.mission-card[data-status="compte_rendu_en_attente"]{ border-left-color:var(--status-attente); }
+.mission-card[data-status="soumis"]{ border-left-color:var(--status-soumis); }
+.mission-card[data-status="a_valider"]{ border-left-color:var(--status-avalider); }
+.mission-card[data-status="valide"]{ border-left-color:var(--status-valide); }
+.mission-card[data-status="archive"]{ border-left-color:var(--status-archive); }
+
+.mission-card-head{ display:flex; justify-content:space-between; align-items:flex-start; gap:.6rem; }
+.mission-card-head h3{ margin:0; font-size:1rem; }
+.mission-meta{ display:flex; flex-direction:column; gap:.3rem; font-size:.83rem; color:var(--ink-700); }
+.mission-meta span{ display:flex; align-items:center; gap:.45rem; }
+.mission-meta .meta-icon{ width:16px; text-align:center; color:var(--ink-500); flex-shrink:0; }
+.mission-card-foot{ margin-top:.3rem; display:flex; justify-content:space-between; align-items:center; gap:.5rem; }
+
+.dash-toolbar{
+  display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:1.1rem;
+}
+.chip{
+  border:1px solid var(--line-strong); background:#fff;
+  padding:.4rem .85rem; border-radius:999px; font-size:.83rem;
+  cursor:pointer; color:var(--ink-700);
+}
+.chip.active{ background:var(--pine-800); color:#fff; border-color:var(--pine-800); }
+
+.notif-panel{
+  position:absolute; right:1.6rem; top:64px;
+  width:340px; max-width:calc(100vw - 2rem);
+  max-height:70vh; overflow-y:auto;
+  z-index:60;
+}
+.notif-item{
+  padding:.8rem .95rem; border-bottom:1px solid var(--line);
+  display:flex; gap:.6rem; font-size:.85rem; cursor:pointer;
+}
+.notif-item:last-child{ border-bottom:none; }
+.notif-item:hover{ background:var(--pine-100); }
+.notif-item.unread{ background:var(--sky-100); }
+.notif-item .notif-icon{ font-size:1rem; }
+.notif-item .notif-time{ font-size:.72rem; color:var(--ink-500); margin-top:.15rem; }
+
+.bell-btn{ position:relative; }
+.bell-dot{
+  position:absolute; top:2px; right:2px;
+  background:var(--clay-600); color:#fff;
+  font-size:.62rem; font-weight:700;
+  border-radius:999px; min-width:15px; height:15px;
+  display:flex; align-items:center; justify-content:center;
+  padding:0 3px;
+}
+
+@media (max-width:880px){
+  .notif-panel{ right:1rem; left:1rem; width:auto; }
+}
