@@ -1,5 +1,6 @@
 <!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>CITÉ PORT – Réseau canal</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#073a80"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Réseau canal">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <style>
 :root{--bg:#eef4fd;--card:#fff;--ink:#0b2f6b;--mut:#5a6f93;--blue:#0a6be0;--navy:#073a80;--green:#079c6b;--orange:#c97a06;--violet:#5a45d6;--line:#dde7f5;color-scheme:light}
@@ -339,7 +340,7 @@ document.addEventListener('input',e=>{const i=e.target.id;
 });
 document.addEventListener('keydown',e=>{if(e.target.id=='msg'&&e.key=='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();send()}});
 if(!SUPABASE_URL||!SUPABASE_ANON_KEY)$('main').innerHTML=card('Configuration à terminer','<p>Renseignez l’adresse et la clé Supabase en haut du script.</p>');
-else{db=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);load()}
+else{db=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY)}
 </script>   <style>body.sa [data-act="pay"]{display:none}</style>
 <script>
 // Correctif : numéro de téléphone des agents + pas d'encaissement pour le super admin
@@ -380,4 +381,5 @@ save=async function(){
   await load();toast('Compte créé avec son numéro');
 };
 </script>
-   </body></html>
+<script src="canal-offline.js"></script>
+</body></html>
