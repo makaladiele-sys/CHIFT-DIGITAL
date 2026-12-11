@@ -50,7 +50,7 @@ const SUPABASE_ANON_KEY='sb_publishable_QBHv9gOgl5tM0JFHXzWjHA_mn87hfum';
 const $=id=>document.getElementById(id),F=n=>n.toLocaleString('fr-FR')+' F',esc=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 let db,me,U=[],H=[],P=[],D=[],q='',tab=0,flt=0,cur,M=[],DIR=[],S={},L=[],chat=null,draft='',pf={q:'',ag:'',st:'',from:'',to:''},plim=100,msgOK=true,rc={},chn=null;
 const month=()=>new Date().toISOString().slice(0,7)+'-01T00:00:00Z';
-const admin=()=>me.role=='ADMIN',live=()=>P.filter(p=>!p.cancelled_at),sum=l=>l.reduce((t,p)=>t+p.amount,0);
+const admin=()=>me.role=='ADMIN'||me.role=='SUPER_ADMIN',live=()=>P.filter(p=>!p.cancelled_at),sum=l=>l.reduce((t,p)=>t+p.amount,0);
 const thisMonth=()=>live().filter(p=>Date.parse(p.paid_at)>=Date.parse(month()));
 const due=h=>Math.max(0,sum(D.filter(d=>d.house_id==h.id))-sum(live().filter(p=>p.house_id==h.id)));
 const late=h=>due(h)?'🔴 Doit '+F(due(h))+' (environ '+Math.ceil(due(h)/h.fee)+' mois)':'🟢 À jour';
@@ -151,7 +151,7 @@ function drawNav(){
 
 // ===== Tableau de bord : recouvrements et messages =====
 function dash(){
- const lv=live(),isA=x=>U.find(u=>u.id==x)?.role=='ADMIN',byA=lv.filter(p=>isA(p.agent_id)),byG=lv.filter(p=>!isA(p.agent_id)),nu=unread();
+ const lv=live(),isA=x=>['ADMIN','SUPER_ADMIN'].includes(U.find(u=>u.id==x)?.role),byA=lv.filter(p=>isA(p.agent_id)),byG=lv.filter(p=>!isA(p.agent_id)),nu=unread();
  return kpi([[F(sum(lv)),'Total recouvré','green'],[lv.length,'Recouvrements effectués','blue'],...(admin()?[[F(sum(byA)),'Par l’administrateur · '+byA.length+' op.','violet'],[F(sum(byG)),'Par les agents · '+byG.length+' op.','orange']]:[]),[nu,'Messages non lus','navy']])
   +(nu?card('Messages','<p>Vous avez '+nu+' message(s) non lu(s).</p><button class="btn b" data-tab="5">Ouvrir la messagerie</button>'):'')
   +card('Dernières opérations',lv.slice(0,5).map(p=>row(H.find(h=>h.id==p.house_id)?.name||'Maison réattribuée',`${new Date(p.paid_at).toLocaleString('fr-FR')} · ${esc(p.method)} · ${esc(who(p.agent_id))}`,`<em>${F(p.amount)}</em>`+btn('receipt',p.id,'Reçu'))).join(''));
@@ -177,7 +177,7 @@ const logCard=()=>card('Journal d’activité',L.slice(0,60).map(l=>row(LN[l.act
 async function saveCfg(b){const v=i=>$(i).value.trim();b.disabled=true;const {error}=await db.rpc('canal_save_settings',{p_name:v('cn'),p_address:v('ca'),p_phone:v('ct'),p_email:v('ce'),p_footer:v('cf')});b.disabled=false;if(error)return toast(error.message);await load();toast('Paramètres enregistrés')}
 
 // ===== Messagerie interne =====
-const roleName=u=>!u?'':u.role=='ADMIN'?'Administrateur':'Agent de terrain'+(u.zone?' · '+u.zone:'');
+const roleName=u=>!u?'':u.role=='SUPER_ADMIN'?'Super administrateur':u.role=='ADMIN'?'Administrateur':'Agent de terrain'+(u.zone?' · '+u.zone:'');
 const av=id=>{const u=DIR.find(x=>x.id==id)||U.find(x=>x.id==id),n=(u?.name||'?').trim().split(/\s+/),i=((n[0]||'?')[0]+(n[1]?.[0]||'')).toUpperCase(),c=['#0a6be0','#079c6b','#5a45d6','#c97a06','#b4308a','#2a8fa8'][[...String(id)].reduce((a,ch)=>a+ch.charCodeAt(0),0)%6];return `<span class="av" style="background:${c}">${esc(i)}</span>`};
 const talk=id=>M.filter(m=>m.sender_id==id||m.recipient_id==id).sort((a,b)=>a.created_at.localeCompare(b.created_at));
 function msgs(){
@@ -312,3 +312,4 @@ document.addEventListener('keydown',e=>{if(e.target.id=='msg'&&e.key=='Enter'&&!
 if(!SUPABASE_URL||!SUPABASE_ANON_KEY)$('main').innerHTML=card('Configuration à terminer','<p>Renseignez l’adresse et la clé Supabase en haut du script.</p>');
 else{db=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);load()}
 </script></body></html>
+
