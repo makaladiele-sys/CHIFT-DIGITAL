@@ -456,46 +456,103 @@ save=async function(){
 </script>
 <script src="canal-offline.js"></script>
 
-<!-- ===== Affichage du compte connecté (e-mail réel + rôle) ===== -->
+<!-- ===== Compte connecté + changement de compte (super admin) ===== -->
 <style>
 .acct{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border-radius:12px;padding:8px 12px;margin-bottom:10px;font-size:13px}
-.acct span:first-child{min-width:0;overflow-wrap:anywhere}
+.acct>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.acct select{margin:4px 0 0;padding:8px;font-size:14px}
 .rl{flex:none;color:#fff;border-radius:99px;padding:2px 10px;font-weight:700;font-size:12px;letter-spacing:.3px}
 .rl-SUPER_ADMIN{background:var(--violet)}.rl-ADMIN{background:var(--blue)}.rl-AGENT{background:var(--green)}
 </style>
 <script>
 (()=>{
   if(typeof render!=='function'||typeof db==='undefined'||!db)return;
-  const ROLES={SUPER_ADMIN:'SUPER ADMIN',ADMIN:'ADMIN',AGENT:'AGENT'};
+  const ROLES={SUPER_ADMIN:'SUPER ADMIN',ADMIN:'ADMIN',AGENT:'AGENT'},KEY='cp_comptes_v1';
   let email='';
+  // Comptes mémorisés sur CET appareil (ajoutés par le super admin uniquement)
+  const lire=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(_){return[]}};
+  const ecrire=l=>{try{localStorage.setItem(KEY,JSON.stringify(l))}catch(_){}};
+  const sauver=c=>{const l=lire(),i=l.findIndex(x=>x.email==c.email);if(i>=0)l[i]={...l[i],...c};else l.push(c);ecrire(l)};
   const bloc=()=>`Compte : <b>${esc(email||'…')}</b>`;
   const badge=()=>`<span class="rl rl-${me.role}">${ROLES[me.role]||esc(me.role)}</span>`;
+
+  async function memoriserCourant(){
+    const {data:{session}}=await db.auth.getSession();
+    if(!session||!me)return;
+    sauver({email:session.user.email,name:me.name,role:me.role,access_token:session.access_token,refresh_token:session.refresh_token});
+  }
 
   function peindre(){
     if(!me||!db)return;
     let el=$('acct');
     if(!el){el=document.createElement('div');el.id='acct';el.className='acct';$('main').insertAdjacentElement('beforebegin',el)}
-    el.innerHTML=`<span>${bloc()}</span>${badge()}`;
+    const l=lire(),dans=l.some(x=>x.email==email),sa=me.role=='SUPER_ADMIN',multi=sa||(dans&&l.length>=2);
+    if(multi&&$('acctsel')&&document.activeElement===$('acctsel'))return;
+    if(multi){
+      const opts=(dans?'':`<option value="${esc(email)}" selected>${esc(email||'…')} · ${ROLES[me.role]||esc(me.role)}</option>`)
+        +l.map(c=>`<option value="${esc(c.email)}" ${c.email==email?'selected':''}>${esc(c.email)} · ${ROLES[c.role]||esc(c.role)}</option>`).join('')
+        +(sa?'<option value="__add">➕ Ajouter un compte…</option>':'');
+      el.innerHTML=`<span>Compte :<select id="acctsel" aria-label="Changer de compte">${opts}</select></span>${badge()}`;
+    }else el.innerHTML=`<span>${bloc()}</span>${badge()}`;
     const np=$('np');
-    if(np&&np.previousElementSibling&&!document.getElementById('acct2')){
-      np.previousElementSibling.insertAdjacentHTML('afterend',`<p id="acct2" style="margin:4px 0 10px">${bloc()} ${badge()}</p>`);
-    }
+    if(np&&np.previousElementSibling&&!$('acct2'))np.previousElementSibling.insertAdjacentHTML('afterend',`<p id="acct2" style="margin:4px 0 10px">${bloc()} ${badge()}</p>`);
   }
   async function lireEmail(){
     try{const {data:{session}}=await db.auth.getSession();email=session?.user?.email||''}catch(_){}
     peindre();
   }
 
+  async function basculer(cible){
+    const c=lire().find(x=>x.email==cible);if(!c)return;
+    await memoriserCourant();
+    toast('Changement de compte…');
+    const {error}=await db.auth.setSession({access_token:c.access_token,refresh_token:c.refresh_token});
+    if(error){ecrire(lire().filter(x=>x.email!=cible));peindre();return toast('Session expirée : ajoutez de nouveau ce compte.')}
+    try{await db.removeAllChannels()}catch(_){}
+    chn=null;tab=0;flt=0;q='';U=[];H=[];P=[];D=[];M=[];DIR=[];S={};L=[];chat=null;draft='';rc={};dueC=null;me=null;email=cible;
+    $('acct')?.remove();
+    await load();
+  }
+
+  function formAjout(){
+    $('dlg').innerHTML='<h2>Ajouter un compte</h2><input id="aem" type="email" placeholder="E-mail du compte" autocomplete="off"><input id="apw" type="password" placeholder="Mot de passe" autocomplete="off"><small>Le compte est mémorisé sur cet appareil pour basculer sans retaper le mot de passe. Il est effacé à la déconnexion.</small><button class="btn" data-addacc="1">Ajouter</button><button class="btn b" data-close="1">Retour</button>';
+    $('dlg').showModal();
+  }
+  async function ajouter(b){
+    const em=$('aem').value.trim().toLowerCase(),pw=$('apw').value;
+    if(!em||!pw)return toast('Saisissez l’e-mail et le mot de passe.');
+    b.disabled=true;
+    try{
+      const tmp=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+      const {data,error}=await tmp.auth.signInWithPassword({email:em,password:pw});
+      if(error)throw new Error('E-mail ou mot de passe incorrect.');
+      const s=data.session,{data:p}=await tmp.from('canal_users').select('name,role,active').eq('id',s.user.id).maybeSingle();
+      if(!p||!p.active)throw new Error('Compte introuvable ou bloqué.');
+      await memoriserCourant();
+      sauver({email:s.user.email,name:p.name,role:p.role,access_token:s.access_token,refresh_token:s.refresh_token});
+      $('dlg').close();peindre();toast('Compte ajouté.');
+    }catch(e){toast(e.message||'Échec de l’ajout.')}
+    b.disabled=false;
+  }
+
+  document.addEventListener('change',e=>{
+    if(e.target.id!='acctsel')return;
+    const v=e.target.value;
+    if(v=='__add'){e.target.value=email;formAjout()}else if(v!=email)basculer(v);
+  });
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.addacc)ajouter(b);
+    else if(b.dataset.out)ecrire([]);   // déconnexion : on oublie tous les comptes mémorisés
+  });
+
   const renderPrec=render;
-  render=function(){
-    renderPrec();
-    peindre();
-    if(!email)lireEmail();
-  };
+  render=function(){renderPrec();peindre();if(!email)lireEmail()};
 
   db.auth.onAuthStateChange((ev,s)=>{
     email=s?.user?.email||'';
-    if(!s){$('acct')?.remove()}
+    if(!s){$('acct')?.remove();return}
+    if(lire().some(x=>x.email==email))sauver({email,access_token:s.access_token,refresh_token:s.refresh_token});
   });
 })();
 </script>
