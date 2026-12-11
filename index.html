@@ -100,7 +100,7 @@ function view(){
  if(tab==4)return report();
  if(tab==1)return `<input id="search" placeholder="Rechercher : nom, adresse, téléphone" value="${esc(q)}">`+'<div class="chips">'+['Toutes','Impayées','À jour'].map((t,k)=>`<button class="mini ${k==flt?'on':''}" data-flt="${k}">${t}</button>`).join('')+'</div>'+card('Maisons',`<div id="list">${list()}</div>`)+(admin()?'<button class="btn b" data-act="house">Ajouter une maison</button>':'');
  if(tab==2)return pays();
- if(tab==3)return card('Recouvreurs',U.filter(u=>u.id!=me.id).map(u=>row(u.name+(u.active?'':' (bloqué)'),esc(u.zone)+'<br>'+stat(u.id),btn('fiche',u.id,'Fiche')+(held(u.id).length?btn('remit',u.id,'Valider le versement'):'')+btn('user',u.id,'Modifier'))).join(''))+'<p>Nouveau compte : Supabase, Authentication, Add user. Activez-le ensuite ici.</p>';
+ if(tab==3)return card('Recouvreurs',U.filter(u=>u.id!=me.id).map(u=>row(u.name+(u.active?'':' (bloqué)'),esc(u.zone)+'<br>'+stat(u.id),btn('fiche',u.id,'Fiche')+(held(u.id).length?btn('remit',u.id,'Valider le versement'):'')+btn('user',u.id,'Modifier'))).join(''))+'<button class="btn b" data-act="newagent">➕ Ajouter un recouvreur</button>';
  const rest=act.reduce((t,h)=>t+due(h),0);
  return kpi([[F(sum(thisMonth())),'Encaissé ce mois','green'],[F(rest),'Reste à recouvrer','orange'],[act.length,'Maisons abonnées','blue'],[F(admin()?agents().reduce((t,u)=>t+sum(held(u.id)),0):sum(held(me.id))),'Espèces à verser','navy']])+dash()+(admin()?card('Suivi des recouvreurs',agents().map(u=>row(u.name,stat(u.id))).join('')):'')+'<button class="btn b" data-reload="1">Actualiser</button>';
 }
@@ -113,7 +113,8 @@ function open(a,id){
  if(a=='pay')c=`<h2>Encaisser ${esc(h.name)}</h2><input id="v" type="number" inputmode="numeric" value="${due(h)}" aria-label="Montant"><select id="m"><option>Espèces</option><option>Wave</option><option>Orange Money</option></select><input id="rf" placeholder="Référence de transaction (Wave, Orange Money…) — facultatif" maxlength="60"><input id="mo" placeholder="Motif du paiement" value="Abonnement canal" maxlength="80"><small>Reste dû : ${F(due(h))}. Un reçu numéroté est généré automatiquement.</small>`;
  else if(a=='house')c=`<h2>Maison</h2><input id="n" placeholder="Famille" value="${esc(h?.name)}"><input id="ad" placeholder="Adresse" value="${esc(h?.address)}"><input id="tel" type="tel" placeholder="Téléphone" value="${esc(h?.phone)}"><input id="v" type="number" inputmode="numeric" placeholder="Abonnement mensuel" value="${h?.fee||5000}"><select id="g"><option value="">Non attribuée</option>${agents().map(x=>`<option value="${x.id}" ${x.id==h?.agent_id?'selected':''}>${esc(x.name)}</option>`).join('')}</select><select id="s"><option value="1">Abonnement actif</option><option value="" ${h&&!h.active?'selected':''}>Résilié</option></select>`;
  else if(a=='user')c=`<h2>Recouvreur</h2><input id="n" value="${esc(u.name)}"><input id="ad" placeholder="Zone" value="${esc(u.zone)}"><select id="s"><option value="1">Actif</option><option value="" ${u.active?'':'selected'}>Bloqué</option></select>`;
- else if(a=='receipt'){ok=false;const p=P.find(x=>x.id==id),m=H.find(x=>x.id==p.house_id)||{};c=`<h2>Reçu ${esc(p.receipt_no||'')}</h2><div id="rimg"><p>Génération du reçu…</p></div><button class="btn" data-wa="${id}">Partager sur WhatsApp</button><button class="btn b" data-pdf="${id}">Télécharger le PDF</button><button class="btn b" data-png="${id}">Télécharger l’image</button><p>${link(wa(m.phone,waMsg(p,m)),'Ouvrir la conversation WhatsApp du client')}</p>`;setTimeout(()=>showReceipt(p),0)}
+ else if(a=='newagent')c=`<h2>Nouveau recouvreur</h2><input id="n" placeholder="Nom complet" maxlength="80"><input id="ad" placeholder="Zone" maxlength="80"><input id="nem" type="email" placeholder="E-mail de connexion" autocomplete="off"><input id="npw" type="text" placeholder="Mot de passe (8 caractères minimum)" autocomplete="off">${me.role=='SUPER_ADMIN'?'<select id="rl"><option value="AGENT">Agent de terrain</option><option value="ADMIN">Administrateur</option></select>':''}<small>Communiquez ensuite l’e-mail et le mot de passe au recouvreur. 3 comptes actifs maximum (administrateur et agents).</small>`;
+ else if(a=='receipt'){ok=false;const p=P.find(x=>x.id==id),m=H.find(x=>x.id==p.house_id)||{};c=`<h2>Reçu ${esc(p.receipt_no||'')}</h2><div id="rimg"><p>Génération du reçu…</p></div><button class="btn" data-tk="${id}">🖨️ Imprimer le ticket</button><button class="btn" data-wa="${id}">Partager sur WhatsApp</button><button class="btn b" data-pdf="${id}">Télécharger le PDF</button><button class="btn b" data-png="${id}">Télécharger l’image</button><p>${link(wa(m.phone,waMsg(p,m)),'Ouvrir la conversation WhatsApp du client')}</p>`;setTimeout(()=>showReceipt(p),0)}
  else if(a=='fiche'){ok=false;c=`<h2>${esc(u.name)}</h2><p>${stat(id)}</p>`+H.filter(x=>x.agent_id==id).map(x=>row(x.name,due(x)?'Reste '+F(due(x)):'À jour')).join('')}
  else if(a=='remit'){cur.ids=held(id).map(p=>p.id);c=`<h2>Avez-vous reçu ${F(sum(held(id)))} de ${esc(u.name)} ?</h2>`}
  else c='<h2>Annuler ce paiement ?</h2><p>L’annulation est définitive et enregistrée dans le journal.</p><input id="rs" placeholder="Motif d’annulation (obligatoire)" maxlength="200">';
@@ -123,12 +124,39 @@ async function save(){
  const {a,id,ids}=cur,now=new Date().toISOString(),v=i=>$(i).value.trim();let r;
  if(a=='pay'){const h=H.find(x=>x.id==id),amt=Number(v('v'));if(!(amt>0))return toast('Saisissez un montant valide.');if(amt>due(h))return toast('Le montant dépasse le reste dû ('+F(due(h))+').');r=await db.rpc('canal_pay',{p_house:id,p_amount:amt,p_method:v('m'),p_ref:v('rf')||null,p_motif:v('mo')||null})}
  else if(a=='house'){const o={name:v('n'),address:v('ad'),phone:v('tel'),fee:Number(v('v')),agent_id:v('g')||null,active:!!v('s')};if(!o.name||!(o.fee>0))return toast('Saisissez le nom et le montant.');r=await(id?db.from('canal_houses').update(o).eq('id',id):db.from('canal_houses').insert(o))}
+ else if(a=='newagent'){const o={name:v('n'),zone:v('ad'),email:v('nem').toLowerCase(),password:$('npw').value,role:$('rl')?.value||'AGENT'};if(!o.name||!o.email.includes('@'))return toast('Saisissez le nom et l’e-mail.');if(o.password.length<8)return toast('Mot de passe : 8 caractères minimum.');const {data,error}=await db.functions.invoke('create-org-user',{body:o});let m=data?.error;if(error&&!m){try{m=(await error.context.json()).error}catch(_){m=error.message}}r={error:m?{message:m}:null}}
  else if(a=='user')r=await db.from('canal_users').update({name:v('n'),zone:v('ad'),active:!!v('s')}).eq('id',id);
  else if(a=='cancel'){if(v('rs').length<5)return toast('Indiquez le motif de l’annulation (5 caractères minimum).');r=await db.rpc('canal_cancel',{p_id:id,p_reason:v('rs')})}
  else r=await db.rpc('canal_remit',{p_ids:ids});
  if(r.error)return toast(r.error.message);
  $('dlg').close();await load();toast('Enregistré');
  if(a=='pay'){const pid=Array.isArray(r.data)?r.data[0]?.id:r.data?.id;if(pid)open('receipt',pid)}
+}
+
+// ===== Ticket pour imprimante thermique Bluetooth =====
+async function ticket(p){
+ const h=H.find(x=>x.id==p.house_id)||{},W=576,P0=16,c=document.createElement('canvas'),g=c.getContext('2d'),L=[];
+ const add=(t,s=24,b=0,al='left')=>L.push([String(t??''),s,b,al]),sep=()=>L.push(['',18,0,'sep']);
+ add(S.org_name||'CITÉ PORT – Réseau canal',30,1,'center');if(S.address)add(S.address,22,0,'center');if(S.phone)add('Tél : '+S.phone,22,0,'center');
+ sep();add('REÇU DE PAIEMENT',30,1,'center');add('N° '+(p.receipt_no||''),26,1,'center');add(new Date(p.paid_at).toLocaleString('fr-FR'),22,0,'center');sep();
+ add('Client : '+(h.name||'—'),24,1);if(h.address)add('Adresse : '+h.address);if(h.phone)add('Tél : '+h.phone);
+ add('Motif : '+(p.motif||'Abonnement canal'));add('Mode : '+p.method);if(p.reference)add('Réf : '+p.reference);
+ sep();add('MONTANT : '+FR(p.amount),34,1,'center');if(p.balance_after!=null)add('Reste dû : '+FR(p.balance_after),24,0,'center');
+ if(p.cancelled_at)add('*** PAIEMENT ANNULÉ ***',28,1,'center');
+ sep();add('Encaissé par : '+who(p.agent_id),22);add(S.footer||'Merci pour votre confiance.',22,0,'center');
+ const font=(s,b)=>(b?'bold ':'')+s+'px sans-serif',rows=[];
+ for(const [t,s,b,al] of L){if(al=='sep'){rows.push(['',s,0,'sep']);continue}g.font=font(s,b);let cur='';
+  for(const w of t.split(' ')){const n=cur?cur+' '+w:w;if(cur&&g.measureText(n).width>W-2*P0){rows.push([cur,s,b,al]);cur=w}else cur=n}rows.push([cur,s,b,al])}
+ c.width=W;c.height=Math.ceil(rows.reduce((t,r)=>t+r[1]*1.35,0)+2*P0+40);
+ g.fillStyle='#fff';g.fillRect(0,0,W,c.height);g.fillStyle='#000';g.textBaseline='top';let y=P0;
+ for(const [t,s,b,al] of rows){if(al=='sep'){g.fillRect(P0,y+s/2,W-2*P0,2);y+=s*1.35;continue}g.font=font(s,b);g.textAlign=al;g.fillText(t,al=='center'?W/2:P0,y);y+=s*1.35}
+ const blob=await new Promise(ok=>c.toBlob(ok,'image/png'));
+ return new File([blob],'Ticket-'+(p.receipt_no||p.id.slice(0,8))+'.png',{type:'image/png'});
+}
+async function printTicket(p){
+ const f=await ticket(p);
+ if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f],title:'Ticket '+(p.receipt_no||'')});return}catch(e){if(e.name=='AbortError')return}}
+ saveBlob(f,f.name);toast('Ticket téléchargé : ouvrez-le avec l’application de l’imprimante.');
 }
 
 // ===== Utilitaires communs =====
@@ -287,6 +315,7 @@ document.addEventListener('click',async e=>{
  else if(d.back){chat=null;render()}
  else if(d.send)send(b);
  else if(d.notif){const r=await Notification.requestPermission();toast(r=='granted'?'Notifications activées.':'Notifications refusées par le navigateur.');render()}
+ else if(d.tk)printTicket(P.find(x=>x.id==d.tk));
  else if(d.wa)shareWA(P.find(x=>x.id==d.wa));
  else if(d.pdf)pdf(P.find(x=>x.id==d.pdf));
  else if(d.png){const p=P.find(x=>x.id==d.png),r=await receiptFile(p);saveBlob(r.blob,r.name+'.png')}
@@ -312,4 +341,3 @@ document.addEventListener('keydown',e=>{if(e.target.id=='msg'&&e.key=='Enter'&&!
 if(!SUPABASE_URL||!SUPABASE_ANON_KEY)$('main').innerHTML=card('Configuration à terminer','<p>Renseignez l’adresse et la clé Supabase en haut du script.</p>');
 else{db=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);load()}
 </script></body></html>
-
