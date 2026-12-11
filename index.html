@@ -1,46 +1,75 @@
-<!-- ===== Affichage du compte connecté (e-mail réel + rôle) =====
-     À coller juste AVANT la balise </body>, après le dernier </script> existant. -->
-<style>
-.acct{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border-radius:12px;padding:8px 12px;margin-bottom:10px;font-size:13px}
-.acct span:first-child{min-width:0;overflow-wrap:anywhere}
-.rl{flex:none;color:#fff;border-radius:99px;padding:2px 10px;font-weight:700;font-size:12px;letter-spacing:.3px}
-.rl-SUPER_ADMIN{background:var(--violet)}.rl-ADMIN{background:var(--blue)}.rl-AGENT{background:var(--green)}
-</style>
+<!-- ===== Accélération du chargement CITÉ PORT =====
+     À coller JUSTEMENT AVANT la ligne : <script src="canal-offline.js"></script>
+     (après le script « Correctif »). Nécessite les 2 remplacements de lignes
+     (const due / const list) décrits dans la réponse. -->
 <script>
-// Le compte affiché vient de la session Supabase réellement ouverte (rien n'est écrit en dur)
 (()=>{
-  const ROLES={SUPER_ADMIN:'SUPER ADMIN',ADMIN:'ADMIN',AGENT:'AGENT'};
-  let email='';
-  const bloc=()=>`Compte : <b>${esc(email||'…')}</b>`;
-  const badge=()=>`<span class="rl rl-${me.role}">${ROLES[me.role]||esc(me.role)}</span>`;
+  const PAGE=1000;
+  let noTot=false,fond;
 
-  function peindre(){
-    if(!me||!db)return;
-    let el=$('acct');
-    if(!el){el=document.createElement('div');el.id='acct';el.className='acct';$('main').insertAdjacentElement('beforebegin',el)}
-    el.innerHTML=`<span>${bloc()}</span>${badge()}`;
-    // Menu de profil (onglet « Plus » → carte « Mon compte »)
-    const np=$('np');
-    if(np&&np.previousElementSibling&&!document.getElementById('acct2')){
-      np.previousElementSibling.insertAdjacentHTML('afterend',`<p id="acct2" style="margin:4px 0 10px">${bloc()} ${badge()}</p>`);
-    }
-  }
-  async function lireEmail(){
-    try{const {data:{session}}=await db.auth.getSession();email=session?.user?.email||''}catch(_){}
-    peindre();
-  }
-
-  const renderPrec=render;
-  render=function(){
-    renderPrec();
-    peindre();
-    if(!email)lireEmail();
+  // 1) Lecture des tables : les pages suivantes sont téléchargées EN PARALLÈLE
+  all=async function(table,filter){
+    const k1=table=='canal_dues'?'house_id':'id',k2=table=='canal_dues'?'month':'id';
+    const page=i=>{let q=db.from(table).select('*').order(k1).order(k2).range(i,i+PAGE-1);if(filter)q=q.or(filter);return q};
+    const first=await page(0);if(first.error)throw first.error;
+    let out=first.data;if(out.length<PAGE)return out;
+    let cq=db.from(table).select('*',{count:'exact',head:true});if(filter)cq=cq.or(filter);
+    const {count}=await cq;
+    if(count==null){for(let i=PAGE;;i+=PAGE){const r=await page(i);if(r.error)throw r.error;out=out.concat(r.data);if(r.data.length<PAGE)return out}}
+    const jobs=[];for(let i=PAGE;i<count;i+=PAGE)jobs.push(page(i));
+    for(const r of await Promise.all(jobs)){if(r.error)throw r.error;out=out.concat(r.data)}
+    return out;
   };
 
-  // Mise à jour à la connexion / déconnexion
-  db.auth.onAuthStateChange((ev,s)=>{
-    email=s?.user?.email||'';
-    if(!s){$('acct')?.remove()}
-  });
+  // 2) Dus : totaux par maison calculés côté serveur (si acceleration.sql est installé), sinon lecture complète
+  const loadDues=async()=>{
+    if(!noTot){try{const r=await db.rpc('canal_dues_totals');if(!r.error&&Array.isArray(r.data))return r.data;noTot=true}catch(_){noTot=true}}
+    return all('canal_dues');
+  };
+
+  // 3) Chargement principal : tout en parallèle ; messages et journal arrivent ensuite en arrière-plan
+  load=async function(){
+    try{
+      const {data:{session}}=await db.auth.getSession();
+      if(!session)return login();
+      dueC=null;
+      const bill=db.rpc('canal_bill').then(r=>{if(r.error)throw r.error}),dues=bill.then(loadDues);
+      const [users,houses,pays,sett,dir,dd]=await Promise.all([
+        all('canal_users'),all('canal_houses'),all('canal_payments'),
+        soft(async()=>{const {data,error}=await db.from('canal_settings').select('*').eq('id',1).maybeSingle();if(error)throw error;return data}),
+        soft(async()=>{const {data,error}=await db.rpc('canal_directory');if(error)throw error;return data}),
+        dues]);
+      U=users;me=U.find(u=>u.id==session.user.id);
+      if(!me||!me.active){$('nav').hidden=true;$('main').innerHTML=card('Compte bloqué','<p>Demandez à l’administrateur d’activer votre compte.</p><button class="btn b" data-out="1">Se déconnecter</button>');return}
+      H=houses.sort((a,b)=>a.name.localeCompare(b.name));
+      P=pays.sort((a,b)=>b.paid_at.localeCompare(a.paid_at));
+      D=dd;S=sett||{};rc={};
+      msgOK=!!dir;DIR=dir||[];DIR.forEach(d=>{if(!U.find(u=>u.id==d.id))U.push({...d,active:true})});
+      listen();render();fond();
+    }catch(e){$('nav').hidden=true;$('main').innerHTML=card('Chargement impossible',`<p>${esc(e.message)}</p><button class="btn b" data-reload="1">Réessayer</button>`)}
+  };
+
+  fond=()=>{
+    if(msgOK)soft(()=>all('canal_messages')).then(m=>{
+      if(!m)return;const ids=new Set(m.map(x=>x.id));M=m.concat(M.filter(x=>!ids.has(x.id)));
+      drawNav();if(tab==5)chat?renderThread():render();
+    });
+    if(admin())logs().then(l=>{L=l;if(tab==4&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||''))render()});
+  };
+
+  // 4) Mise à jour temps réel : seuls les paiements et les maisons sont rechargés (les dus ne changent pas)
+  refresh=async function(){
+    try{
+      const [p,h]=await Promise.all([all('canal_payments'),all('canal_houses')]);
+      P=p.sort((a,b)=>b.paid_at.localeCompare(a.paid_at));H=h.sort((a,b)=>a.name.localeCompare(b.name));dueC=null;rc={};
+      if(admin())logs().then(l=>{L=l});
+      if(tab==2&&$('plist'))$('plist').innerHTML=plist();
+      else if(tab==1&&$('list'))$('list').innerHTML=list();
+      else if(!$('dlg').open&&tab!=5&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||''))render();
+    }catch(_){}
+  };
+
+  // 5) Bouton « Voir plus » de la liste des maisons
+  document.addEventListener('click',e=>{if(e.target.closest('[data-hmore]')){hlim+=60;$('list').innerHTML=list()}});
 })();
 </script>
