@@ -1,385 +1,46 @@
-<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>CITÉ PORT – Réseau canal</title>
-<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#073a80"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Réseau canal">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<!-- ===== Affichage du compte connecté (e-mail réel + rôle) =====
+     À coller juste AVANT la balise </body>, après le dernier </script> existant. -->
 <style>
-:root{--bg:#eef4fd;--card:#fff;--ink:#0b2f6b;--mut:#5a6f93;--blue:#0a6be0;--navy:#073a80;--green:#079c6b;--orange:#c97a06;--violet:#5a45d6;--line:#dde7f5;color-scheme:light}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#07162f;--card:#0e2346;--ink:#e8f0ff;--mut:#9db1d6;--line:#1d3764;color-scheme:dark}}
-:root[data-theme=dark]{--bg:#07162f;--card:#0e2346;--ink:#e8f0ff;--mut:#9db1d6;--line:#1d3764;color-scheme:dark}
-:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}*{box-sizing:inherit;margin:0;padding:0}
-body{background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,sans-serif;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
-.wrap{max-width:560px;margin:auto;padding:0 12px}
-header{display:flex;align-items:center;gap:10px;padding:10px 0}header .l{background:#fff;border-radius:10px;padding:3px}header img{height:54px;display:block}header b{font-size:21px;border-left:2px solid var(--blue);padding-left:10px}
-.roles{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--card);padding:4px;border-radius:12px;margin-bottom:12px}
-button,input,select{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer}
-.roles button{padding:9px 2px;border-radius:9px;font-size:13px;font-weight:600}.roles .on{background:var(--blue);color:#fff}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}
-.k{border-radius:13px;padding:13px;color:#fff;background:var(--blue)}.k b{display:block;font-size:20px;white-space:nowrap}.k span{font-size:12px}
-.card{background:var(--card);border-radius:14px;padding:13px;margin:12px 0}h2{font-size:16px;margin-bottom:8px}
-.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.row div{flex:1;min-width:0}.row small{display:block;color:var(--mut)}.row em{font-style:normal;font-weight:700;white-space:nowrap}
-.av{flex:none;width:36px;height:36px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:700}
-.btn{width:100%;padding:13px;border-radius:12px;background:var(--green);color:#fff;font-weight:700;margin-top:8px}.btn.b{background:var(--blue)}
-.bars{display:flex;align-items:flex-end;gap:4px;height:120px}.bars i{flex:1;background:var(--blue);border-radius:4px 4px 0 0}.axis{display:flex;gap:4px;font-size:10px;color:var(--mut)}.axis span{flex:1;text-align:center}
-.donut{width:130px;height:130px;border-radius:50%;margin:auto;background:conic-gradient(var(--blue) 0 45%,var(--green) 0 80%,#f4a31d 0);display:grid;place-items:center}.donut b{background:var(--card);width:86px;height:86px;border-radius:50%;display:grid;place-items:center}
-.leg{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;font-size:12px;margin-top:10px}
-.bar{height:11px;background:#fff3;border-radius:9px;margin:9px 0 4px}.bar i{display:block;height:100%;background:#3be08a;border-radius:9px}
-nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px)}
-nav button{flex:1;max-width:140px;padding:10px 0;font-size:12px;color:var(--mut)}nav button span{display:block;font-size:21px}nav .on{color:var(--blue);font-weight:700}
-input,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-bottom:8px;font-size:16px}
-dialog{margin:auto auto 0;width:100%;max-width:560px;border:0;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));background:var(--card);color:var(--ink)}dialog::backdrop{background:#0009}
-#toast{position:fixed;left:16px;right:16px;bottom:100px;background:var(--green);color:#fff;padding:12px;border-radius:12px;text-align:center;font-weight:600;display:none;z-index:5}
-.mini{padding:7px 10px;border-radius:9px;border:1px solid var(--line);font-size:13px;font-weight:600}.row{flex-wrap:wrap}.chips{display:flex;gap:6px;margin-bottom:8px}.chips .on{background:var(--blue);color:#fff}.off{opacity:.55;text-decoration:line-through}
-a.mini{color:inherit;text-decoration:none}[hidden]{display:none!important}
-textarea{font:inherit;color:inherit;width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:16px;resize:none;display:block}
-dialog{max-height:92vh;overflow:auto}
-nav button{position:relative}.badge{position:absolute;top:3px;left:calc(50% + 6px);background:#e5484d;color:#fff;border-radius:99px;font-size:11px;min-width:18px;padding:1px 5px;line-height:16px;font-weight:700}
-button.row{width:100%;text-align:left;background:none}
-.thread{display:flex;flex-direction:column;gap:6px;height:52vh;overflow:auto;padding:6px 0}
-.bub{max-width:82%;padding:8px 11px;border-radius:14px;white-space:pre-wrap;word-break:break-word}.bub small{display:block;font-size:11px;opacity:.75;text-align:right;margin-top:2px}
-.bub.me{align-self:flex-end;background:var(--blue);color:#fff;border-bottom-right-radius:4px}.bub.you{align-self:flex-start;background:var(--line);border-bottom-left-radius:4px}
-.day{align-self:center;font-size:12px;color:var(--mut);margin:6px 0;text-align:center}
-.composer{display:flex;gap:8px;align-items:flex-end;margin-top:8px}.composer textarea{margin:0}.composer .btn{width:auto;margin:0;padding:12px 16px}
-.rimg{width:100%;border-radius:10px;border:1px solid var(--line);display:block}
-.pill{display:inline-block;background:#e5484d;color:#fff;border-radius:99px;font-size:12px;padding:1px 8px;font-weight:700}
-.row .tm{font-size:12px;color:var(--mut);white-space:nowrap}
-</style></head><body><div class="wrap"><header><span class="l"><img src="data:image/png;base64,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" alt="Port Autonome de Dakar"></span><b>CITÉ PORT<br><small>Réseau canal</small></b></header><main id="main"></main></div>
-<nav id="nav" hidden></nav><div id="toast" role="status"></div><dialog id="dlg"></dialog>
+.acct{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border-radius:12px;padding:8px 12px;margin-bottom:10px;font-size:13px}
+.acct span:first-child{min-width:0;overflow-wrap:anywhere}
+.rl{flex:none;color:#fff;border-radius:99px;padding:2px 10px;font-weight:700;font-size:12px;letter-spacing:.3px}
+.rl-SUPER_ADMIN{background:var(--violet)}.rl-ADMIN{background:var(--blue)}.rl-AGENT{background:var(--green)}
+</style>
 <script>
-// À REMPLIR : Supabase > Project Settings > API (clé « anon public » uniquement, jamais « service_role »)
-const SUPABASE_URL='https://hcqjihcxtptebrsfbtmw.supabase.co';
-const SUPABASE_ANON_KEY='sb_publishable_QBHv9gOgl5tM0JFHXzWjHA_mn87hfum';
-const $=id=>document.getElementById(id),F=n=>n.toLocaleString('fr-FR')+' F',esc=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
-let db,me,U=[],H=[],P=[],D=[],q='',tab=0,flt=0,cur,M=[],DIR=[],S={},L=[],chat=null,draft='',pf={q:'',ag:'',st:'',from:'',to:''},plim=100,msgOK=true,rc={},chn=null;
-const month=()=>new Date().toISOString().slice(0,7)+'-01T00:00:00Z';
-const admin=()=>me.role=='ADMIN'||me.role=='SUPER_ADMIN',live=()=>P.filter(p=>!p.cancelled_at),sum=l=>l.reduce((t,p)=>t+p.amount,0);
-const thisMonth=()=>live().filter(p=>Date.parse(p.paid_at)>=Date.parse(month()));
-const due=h=>Math.max(0,sum(D.filter(d=>d.house_id==h.id))-sum(live().filter(p=>p.house_id==h.id)));
-const late=h=>due(h)?'🔴 Doit '+F(due(h))+' (environ '+Math.ceil(due(h)/h.fee)+' mois)':'🟢 À jour';
-const wa=(tel,t)=>{let n=String(tel||'').replace(/\D/g,'');if(n.length==9)n='221'+n;return `https://wa.me/${n}?text=${encodeURIComponent(t)}`};
-const link=(url,t)=>`<a class="mini" href="${url}" target="_blank" rel="noopener">${t}</a>`;
-const held=id=>live().filter(p=>p.agent_id==id&&p.method=='Espèces'&&!p.remitted_at);
-const who=id=>U.find(u=>u.id==id)?.name||'—';
-const row=(t,s,r='')=>`<div class="row"><div><b>${esc(t)}</b><small>${s}</small></div>${r}</div>`;
-const card=(t,c)=>`<section class="card"><h2>${esc(t)}</h2>${c||'<p>Rien à afficher pour le moment.</p>'}</section>`;
-const btn=(a,id,t)=>`<button class="mini" data-act="${a}" data-id="${id}">${t}</button>`;
-const kpi=a=>'<div class="grid">'+a.map(([v,l,c])=>`<div class="k" style="background:var(--${c})"><b>${v}</b><span>${l}</span></div>`).join('')+'</div>';
-function toast(t){const e=$('toast');($('dlg').open?$('dlg'):document.body).append(e);e.textContent=t;e.style.display='block';clearTimeout(e.t);e.t=setTimeout(()=>e.style.display='none',3500)}
-async function all(table,filter){
- let out=[];const key=table=='canal_dues'?'house_id':'id';
- for(let i=0;;i+=1000){let q=db.from(table).select('*').order(key).order(table=='canal_dues'?'month':'id').range(i,i+999);if(filter)q=q.or(filter);
-  const {data,error}=await q;if(error)throw error;out=out.concat(data);if(data.length<1000)return out}
-}
-async function load(){
- try{
-  const {data:{session}}=await db.auth.getSession();
-  if(!session)return login();
-  U=await all('canal_users');me=U.find(u=>u.id==session.user.id);
-  if(!me||!me.active){$('nav').hidden=true;$('main').innerHTML=card('Compte bloqué','<p>Demandez à l’administrateur d’activer votre compte.</p><button class="btn b" data-out="1">Se déconnecter</button>');return}
-  const bill=await db.rpc('canal_bill');if(bill.error)throw bill.error;
-  H=(await all('canal_houses')).sort((a,b)=>a.name.localeCompare(b.name));D=await all('canal_dues');
-  P=(await all('canal_payments')).sort((a,b)=>b.paid_at.localeCompare(a.paid_at));
-  S=await soft(async()=>{const {data,error}=await db.from('canal_settings').select('*').eq('id',1).maybeSingle();if(error)throw error;return data})||{};
-  const dir=await soft(async()=>{const {data,error}=await db.rpc('canal_directory');if(error)throw error;return data});
-  msgOK=!!dir;DIR=dir||[];DIR.forEach(d=>{if(!U.find(u=>u.id==d.id))U.push({...d,active:true})});
-  M=msgOK?(await soft(()=>all('canal_messages')))||[]:[];
-  L=admin()?await logs():[];rc={};
-  listen();render();
- }catch(e){$('nav').hidden=true;$('main').innerHTML=card('Chargement impossible',`<p>${esc(e.message)}</p><button class="btn b" data-reload="1">Réessayer</button>`)}
-}
-function login(){$('nav').hidden=true;$('main').innerHTML=card('Connexion','<input id="em" type="email" placeholder="E-mail" autocomplete="username"><input id="pw" type="password" placeholder="Mot de passe" autocomplete="current-password"><button class="btn b" data-in="1">Se connecter</button>'+(SUPABASE_URL=='demo'?'<button class="btn" data-demo="admin">Essayer comme Admin</button><button class="btn" data-demo="moussa">Essayer comme Recouvreur</button>':''))}
-const stat=id=>{const l=H.filter(h=>h.active&&h.agent_id==id);return `${l.filter(h=>!due(h)).length}/${l.length} maisons à jour · encaissé ${F(sum(thisMonth().filter(p=>p.agent_id==id)))}<br>Espèces à verser : <b>${F(sum(held(id)))}</b>`};
-const agents=()=>U.filter(u=>u.role=='AGENT');
-const houseRow=h=>row(h.name,`${esc(h.address)} · ${esc(who(h.agent_id))}${h.active?'':' · Résilié'}<br>${late(h)}`,(due(h)?btn('pay',h.id,'Encaisser'):'')+(h.phone?link('tel:'+esc(h.phone),'Appeler')+(due(h)?link(wa(h.phone,`Bonjour ${h.name}, votre abonnement canal présente un solde de ${F(due(h))}. Merci. CITÉ PORT`),'Relancer'):''):'')+(admin()?btn('house',h.id,'Modifier'):''));
-const list=()=>H.filter(h=>(h.name+' '+h.address+' '+h.phone).toLowerCase().includes(q.toLowerCase())&&(flt==0||(flt==1?due(h):!due(h)))).map(houseRow).join('');
-function report(){
- const m=thisMonth(),line=(t,l)=>row(t,l.length+' paiement(s)',`<em>${F(sum(l))}</em>`);
- return card('Rapport du mois',['Espèces','Wave','Orange Money'].map(x=>line(x,m.filter(p=>p.method==x))).join('')+line('Total',m))+(admin()?card('Par recouvreur',U.map(u=>line(u.name,m.filter(p=>p.agent_id==u.id))).join(''))+'<button class="btn b" data-csv="1">Exporter les paiements (Excel/CSV)</button>'+cfg()+logCard():'')+card('Mon compte',`<p>${esc(me.name)}</p><input id="np" type="password" placeholder="Nouveau mot de passe (8 caractères)" autocomplete="new-password"><button class="btn b" data-pwd="1">Changer le mot de passe</button>`)+'<button class="btn b" data-out="1">Se déconnecter</button>';
-}
-function view(){
- const act=H.filter(h=>h.active);
- if(tab==5)return msgs();
- if(tab==4)return report();
- if(tab==1)return `<input id="search" placeholder="Rechercher : nom, adresse, téléphone" value="${esc(q)}">`+'<div class="chips">'+['Toutes','Impayées','À jour'].map((t,k)=>`<button class="mini ${k==flt?'on':''}" data-flt="${k}">${t}</button>`).join('')+'</div>'+card('Maisons',`<div id="list">${list()}</div>`)+(admin()?'<button class="btn b" data-act="house">Ajouter une maison</button>':'');
- if(tab==2)return pays();
- if(tab==3)return card('Recouvreurs',U.filter(u=>u.id!=me.id).map(u=>row(u.name+(u.active?'':' (bloqué)'),esc(u.zone)+'<br>'+stat(u.id),btn('fiche',u.id,'Fiche')+(held(u.id).length?btn('remit',u.id,'Valider le versement'):'')+btn('user',u.id,'Modifier'))).join(''))+'<button class="btn b" data-act="newagent">➕ Ajouter un recouvreur</button>';
- const rest=act.reduce((t,h)=>t+due(h),0);
- return kpi([[F(sum(thisMonth())),'Encaissé ce mois','green'],[F(rest),'Reste à recouvrer','orange'],[act.length,'Maisons abonnées','blue'],[F(admin()?agents().reduce((t,u)=>t+sum(held(u.id)),0):sum(held(me.id))),'Espèces à verser','navy']])+dash()+(admin()?card('Suivi des recouvreurs',agents().map(u=>row(u.name,stat(u.id))).join('')):'')+'<button class="btn b" data-reload="1">Actualiser</button>';
-}
-function render(){
- drawNav();$('main').innerHTML=view();
- if(tab==5&&chat)renderThread();
-}
-function open(a,id){
- const h=H.find(x=>x.id==id),u=U.find(x=>x.id==id);cur={a,id};let c,ok=true;
- if(a=='pay')c=`<h2>Encaisser ${esc(h.name)}</h2><input id="v" type="number" inputmode="numeric" value="${due(h)}" aria-label="Montant"><select id="m"><option>Espèces</option><option>Wave</option><option>Orange Money</option></select><input id="rf" placeholder="Référence de transaction (Wave, Orange Money…) — facultatif" maxlength="60"><input id="mo" placeholder="Motif du paiement" value="Abonnement canal" maxlength="80"><small>Reste dû : ${F(due(h))}. Un reçu numéroté est généré automatiquement.</small>`;
- else if(a=='house')c=`<h2>Maison</h2><input id="n" placeholder="Famille" value="${esc(h?.name)}"><input id="ad" placeholder="Adresse" value="${esc(h?.address)}"><input id="tel" type="tel" placeholder="Téléphone" value="${esc(h?.phone)}"><input id="v" type="number" inputmode="numeric" placeholder="Abonnement mensuel" value="${h?.fee||5000}"><select id="g"><option value="">Non attribuée</option>${agents().map(x=>`<option value="${x.id}" ${x.id==h?.agent_id?'selected':''}>${esc(x.name)}</option>`).join('')}</select><select id="s"><option value="1">Abonnement actif</option><option value="" ${h&&!h.active?'selected':''}>Résilié</option></select>`;
- else if(a=='user')c=`<h2>Recouvreur</h2><input id="n" value="${esc(u.name)}"><input id="ad" placeholder="Zone" value="${esc(u.zone)}"><select id="s"><option value="1">Actif</option><option value="" ${u.active?'':'selected'}>Bloqué</option></select>`;
- else if(a=='newagent')c=`<h2>Nouveau recouvreur</h2><input id="n" placeholder="Nom complet" maxlength="80"><input id="ad" placeholder="Zone" maxlength="80"><input id="nem" type="email" placeholder="E-mail de connexion" autocomplete="off"><input id="npw" type="text" placeholder="Mot de passe (8 caractères minimum)" autocomplete="off">${me.role=='SUPER_ADMIN'?'<select id="rl"><option value="AGENT">Agent de terrain</option><option value="ADMIN">Administrateur</option></select>':''}<small>Communiquez ensuite l’e-mail et le mot de passe au recouvreur. 3 comptes actifs maximum (administrateur et agents).</small>`;
- else if(a=='receipt'){ok=false;const p=P.find(x=>x.id==id),m=H.find(x=>x.id==p.house_id)||{};c=`<h2>Reçu ${esc(p.receipt_no||'')}</h2><div id="rimg"><p>Génération du reçu…</p></div><button class="btn" data-tk="${id}">🖨️ Imprimer le ticket</button><button class="btn" data-wa="${id}">Partager sur WhatsApp</button><button class="btn b" data-pdf="${id}">Télécharger le PDF</button><button class="btn b" data-png="${id}">Télécharger l’image</button><p>${link(wa(m.phone,waMsg(p,m)),'Ouvrir la conversation WhatsApp du client')}</p>`;setTimeout(()=>showReceipt(p),0)}
- else if(a=='fiche'){ok=false;c=`<h2>${esc(u.name)}</h2><p>${stat(id)}</p>`+H.filter(x=>x.agent_id==id).map(x=>row(x.name,due(x)?'Reste '+F(due(x)):'À jour')).join('')}
- else if(a=='remit'){cur.ids=held(id).map(p=>p.id);c=`<h2>Avez-vous reçu ${F(sum(held(id)))} de ${esc(u.name)} ?</h2>`}
- else c='<h2>Annuler ce paiement ?</h2><p>L’annulation est définitive et enregistrée dans le journal.</p><input id="rs" placeholder="Motif d’annulation (obligatoire)" maxlength="200">';
- document.body.append($('toast'));$('dlg').innerHTML=c+(ok?'<button class="btn" data-ok="1">Confirmer</button>':'')+'<button class="btn b" data-close="1">Retour</button>';$('dlg').showModal();
-}
-async function save(){
- const {a,id,ids}=cur,now=new Date().toISOString(),v=i=>$(i).value.trim();let r;
- if(a=='pay'){const h=H.find(x=>x.id==id),amt=Number(v('v'));if(!(amt>0))return toast('Saisissez un montant valide.');if(amt>due(h))return toast('Le montant dépasse le reste dû ('+F(due(h))+').');r=await db.rpc('canal_pay',{p_house:id,p_amount:amt,p_method:v('m'),p_ref:v('rf')||null,p_motif:v('mo')||null})}
- else if(a=='house'){const o={name:v('n'),address:v('ad'),phone:v('tel'),fee:Number(v('v')),agent_id:v('g')||null,active:!!v('s')};if(!o.name||!(o.fee>0))return toast('Saisissez le nom et le montant.');r=await(id?db.from('canal_houses').update(o).eq('id',id):db.from('canal_houses').insert(o))}
- else if(a=='newagent'){const o={name:v('n'),zone:v('ad'),email:v('nem').toLowerCase(),password:$('npw').value,role:$('rl')?.value||'AGENT'};if(!o.name||!o.email.includes('@'))return toast('Saisissez le nom et l’e-mail.');if(o.password.length<8)return toast('Mot de passe : 8 caractères minimum.');const {data,error}=await db.functions.invoke('create-org-user',{body:o});let m=data?.error;if(error&&!m){try{m=(await error.context.json()).error}catch(_){m=error.message}}r={error:m?{message:m}:null}}
- else if(a=='user')r=await db.from('canal_users').update({name:v('n'),zone:v('ad'),active:!!v('s')}).eq('id',id);
- else if(a=='cancel'){if(v('rs').length<5)return toast('Indiquez le motif de l’annulation (5 caractères minimum).');r=await db.rpc('canal_cancel',{p_id:id,p_reason:v('rs')})}
- else r=await db.rpc('canal_remit',{p_ids:ids});
- if(r.error)return toast(r.error.message);
- $('dlg').close();await load();toast('Enregistré');
- if(a=='pay'){const pid=Array.isArray(r.data)?r.data[0]?.id:r.data?.id;if(pid)open('receipt',pid)}
-}
+// Le compte affiché vient de la session Supabase réellement ouverte (rien n'est écrit en dur)
+(()=>{
+  const ROLES={SUPER_ADMIN:'SUPER ADMIN',ADMIN:'ADMIN',AGENT:'AGENT'};
+  let email='';
+  const bloc=()=>`Compte : <b>${esc(email||'…')}</b>`;
+  const badge=()=>`<span class="rl rl-${me.role}">${ROLES[me.role]||esc(me.role)}</span>`;
 
-// ===== Ticket pour imprimante thermique Bluetooth =====
-async function ticket(p){
- const h=H.find(x=>x.id==p.house_id)||{},W=576,P0=16,c=document.createElement('canvas'),g=c.getContext('2d'),L=[];
- const add=(t,s=24,b=0,al='left')=>L.push([String(t??''),s,b,al]),sep=()=>L.push(['',18,0,'sep']);
- add(S.org_name||'CITÉ PORT – Réseau canal',30,1,'center');if(S.address)add(S.address,22,0,'center');if(S.phone)add('Tél : '+S.phone,22,0,'center');
- sep();add('REÇU DE PAIEMENT',30,1,'center');add('N° '+(p.receipt_no||''),26,1,'center');add(new Date(p.paid_at).toLocaleString('fr-FR'),22,0,'center');sep();
- add('Client : '+(h.name||'—'),24,1);if(h.address)add('Adresse : '+h.address);if(h.phone)add('Tél : '+h.phone);
- add('Motif : '+(p.motif||'Abonnement canal'));add('Mode : '+p.method);if(p.reference)add('Réf : '+p.reference);
- sep();add('MONTANT : '+FR(p.amount),34,1,'center');if(p.balance_after!=null)add('Reste dû : '+FR(p.balance_after),24,0,'center');
- if(p.cancelled_at)add('*** PAIEMENT ANNULÉ ***',28,1,'center');
- sep();add('Encaissé par : '+who(p.agent_id),22);add(S.footer||'Merci pour votre confiance.',22,0,'center');
- const font=(s,b)=>(b?'bold ':'')+s+'px sans-serif',rows=[];
- for(const [t,s,b,al] of L){if(al=='sep'){rows.push(['',s,0,'sep']);continue}g.font=font(s,b);let cur='';
-  for(const w of t.split(' ')){const n=cur?cur+' '+w:w;if(cur&&g.measureText(n).width>W-2*P0){rows.push([cur,s,b,al]);cur=w}else cur=n}rows.push([cur,s,b,al])}
- c.width=W;c.height=Math.ceil(rows.reduce((t,r)=>t+r[1]*1.35,0)+2*P0+40);
- g.fillStyle='#fff';g.fillRect(0,0,W,c.height);g.fillStyle='#000';g.textBaseline='top';let y=P0;
- for(const [t,s,b,al] of rows){if(al=='sep'){g.fillRect(P0,y+s/2,W-2*P0,2);y+=s*1.35;continue}g.font=font(s,b);g.textAlign=al;g.fillText(t,al=='center'?W/2:P0,y);y+=s*1.35}
- const blob=await new Promise(ok=>c.toBlob(ok,'image/png'));
- return new File([blob],'Ticket-'+(p.receipt_no||p.id.slice(0,8))+'.png',{type:'image/png'});
-}
-async function printTicket(p){
- const f=await ticket(p);
- if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f],title:'Ticket '+(p.receipt_no||'')});return}catch(e){if(e.name=='AbortError')return}}
- saveBlob(f,f.name);toast('Ticket téléchargé : ouvrez-le avec l’application de l’imprimante.');
-}
-
-// ===== Utilitaires communs =====
-const soft=async f=>{try{return await f()}catch(e){return null}};
-const FR=n=>Number(n||0).toLocaleString('fr-FR').replace(/[  ]/g,' ')+' F CFA';
-const hm=d=>d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
-const dayLabel=d=>{const t=new Date(),y=new Date(Date.now()-864e5);return d.toDateString()==t.toDateString()?'Aujourd’hui':d.toDateString()==y.toDateString()?'Hier':d.toLocaleDateString('fr-FR',{day:'2-digit',month:'long',year:'numeric'})};
-const unread=()=>M.filter(m=>m.recipient_id==me.id&&!m.read_at).length;
-const saveBlob=(b,n)=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;document.body.append(a);a.click();a.remove()};
-const go=u=>{const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.append(a);a.click();a.remove()};
-async function logs(){return await soft(async()=>{const {data,error}=await db.from('canal_log').select('*').order('at',{ascending:false}).limit(150);if(error)throw error;return data})||[]}
-
-// ===== Navigation =====
-function drawNav(){
- const u=unread(),n=[[0,'🏠','Accueil'],[1,'🏘️','Maisons'],[2,'💳','Paiements'],[3,'🧑‍💼','Agents'],[5,'💬','Messages'],[4,'☰','Plus']].filter(x=>admin()||x[0]!=3);
- $('nav').hidden=false;
- $('nav').innerHTML=n.map(([i,e,t])=>`<button data-tab="${i}" class="${i==tab?'on':''}"><span>${e}</span>${t}${i==5&&u?`<b class="badge">${u>99?'99+':u}</b>`:''}</button>`).join('');
- document.title=(u?`(${u}) `:'')+'CITÉ PORT – Réseau canal';
-}
-
-// ===== Tableau de bord : recouvrements et messages =====
-function dash(){
- const lv=live(),isA=x=>['ADMIN','SUPER_ADMIN'].includes(U.find(u=>u.id==x)?.role),byA=lv.filter(p=>isA(p.agent_id)),byG=lv.filter(p=>!isA(p.agent_id)),nu=unread();
- return kpi([[F(sum(lv)),'Total recouvré','green'],[lv.length,'Recouvrements effectués','blue'],...(admin()?[[F(sum(byA)),'Par l’administrateur · '+byA.length+' op.','violet'],[F(sum(byG)),'Par les agents · '+byG.length+' op.','orange']]:[]),[nu,'Messages non lus','navy']])
-  +(nu?card('Messages','<p>Vous avez '+nu+' message(s) non lu(s).</p><button class="btn b" data-tab="5">Ouvrir la messagerie</button>'):'')
-  +card('Dernières opérations',lv.slice(0,5).map(p=>row(H.find(h=>h.id==p.house_id)?.name||'Maison réattribuée',`${new Date(p.paid_at).toLocaleString('fr-FR')} · ${esc(p.method)} · ${esc(who(p.agent_id))}`,`<em>${F(p.amount)}</em>`+btn('receipt',p.id,'Reçu'))).join(''));
-}
-
-// ===== Historique des recouvrements =====
-const pFilter=()=>{const f=pf,qq=f.q.toLowerCase();return P.filter(p=>{const h=H.find(x=>x.id==p.house_id)||{};return(!qq||[h.name,h.phone,p.receipt_no,p.reference].join(' ').toLowerCase().includes(qq))&&(!f.ag||p.agent_id==f.ag)&&(!f.st||(f.st=='ok'?!p.cancelled_at:!!p.cancelled_at))&&(!f.from||p.paid_at.slice(0,10)>=f.from)&&(!f.to||p.paid_at.slice(0,10)<=f.to)})};
-const payRow=p=>`<div class="${p.cancelled_at?'off':''}">`+row(H.find(h=>h.id==p.house_id)?.name||'Maison réattribuée',`${new Date(p.paid_at).toLocaleString('fr-FR')} · ${esc(p.method)} · ${esc(who(p.agent_id))}<br>${esc(p.receipt_no||'')}${p.reference?' · Réf. '+esc(p.reference):''}${p.cancelled_at?' · Annulé : '+esc(p.cancel_reason||''):p.remitted_at?' · Versé':''}`,`<em>${F(p.amount)}</em>`+btn('receipt',p.id,'Reçu')+(admin()&&!p.cancelled_at&&!p.remitted_at?btn('cancel',p.id,'Annuler'):''))+'</div>';
-function plist(){const l=pFilter(),ok=l.filter(p=>!p.cancelled_at);return `<small>${l.length} opération(s) · ${ok.length} valide(s) · total ${F(sum(ok))}</small>`+l.slice(0,plim).map(payRow).join('')+(l.length>plim?'<button class="btn b" data-more="1">Voir plus</button>':'')}
-function pays(){
- const ids=U.map(u=>u.id);
- return card('Historique des recouvrements',`<input id="pq" placeholder="Rechercher : client, téléphone, n° de reçu, référence" value="${esc(pf.q)}">`
-  +(admin()?`<select id="pag"><option value="">Tous les recouvreurs</option>${ids.map(i=>`<option value="${i}" ${pf.ag==i?'selected':''}>${esc(who(i))}</option>`).join('')}</select>`:'')
-  +`<select id="pst"><option value="">Tous les statuts</option><option value="ok" ${pf.st=='ok'?'selected':''}>Valides</option><option value="ko" ${pf.st=='ko'?'selected':''}>Annulés</option></select>`
-  +`<div style="display:flex;gap:8px"><input id="pfr" type="date" aria-label="Du" value="${pf.from}"><input id="pto" type="date" aria-label="Au" value="${pf.to}"></div><div id="plist">${plist()}</div>`);
-}
-
-// ===== Paramètres du reçu et journal d'activité (administrateur) =====
-const cfg=()=>card('Paramètres du reçu',`<input id="cn" placeholder="Nom de l’entreprise" value="${esc(S.org_name)}"><input id="ca" placeholder="Adresse" value="${esc(S.address)}"><input id="ct" type="tel" placeholder="Téléphone" value="${esc(S.phone)}"><input id="ce" type="email" placeholder="E-mail" value="${esc(S.email)}"><input id="cf" placeholder="Message de fin de reçu" value="${esc(S.footer)}"><button class="btn b" data-savecfg="1">Enregistrer</button>`);
-const LN={PAYMENT_CREATE:'Encaissement',PAYMENT_CANCEL:'Annulation',PAYMENT_REMIT:'Versement validé',SETTINGS_UPDATE:'Paramètres du reçu',HOUSE_CREATE:'Maison ajoutée',HOUSE_UPDATE:'Maison modifiée',HOUSE_DELETE:'Maison supprimée',USER_CREATE:'Compte créé',USER_UPDATE:'Compte modifié',USER_DELETE:'Compte supprimé'};
-const logInfo=l=>{const d=l.details||{};return l.action=='PAYMENT_CREATE'?`${d.receipt_no} · ${F(d.amount)} · ${d.house}`:l.action=='PAYMENT_CANCEL'?`${d.receipt_no} · ${F(d.amount)} · ${d.reason}`:l.action=='PAYMENT_REMIT'?`${d.count} paiement(s) · ${F(d.total)}`:d.new?.name||d.name||d.org_name||''};
-const logCard=()=>card('Journal d’activité',L.slice(0,60).map(l=>row(LN[l.action]||l.action,`${new Date(l.at).toLocaleString('fr-FR')} · ${esc(who(l.user_id))}<br>${esc(logInfo(l))}`)).join(''));
-async function saveCfg(b){const v=i=>$(i).value.trim();b.disabled=true;const {error}=await db.rpc('canal_save_settings',{p_name:v('cn'),p_address:v('ca'),p_phone:v('ct'),p_email:v('ce'),p_footer:v('cf')});b.disabled=false;if(error)return toast(error.message);await load();toast('Paramètres enregistrés')}
-
-// ===== Messagerie interne =====
-const roleName=u=>!u?'':u.role=='SUPER_ADMIN'?'Super administrateur':u.role=='ADMIN'?'Administrateur':'Agent de terrain'+(u.zone?' · '+u.zone:'');
-const av=id=>{const u=DIR.find(x=>x.id==id)||U.find(x=>x.id==id),n=(u?.name||'?').trim().split(/\s+/),i=((n[0]||'?')[0]+(n[1]?.[0]||'')).toUpperCase(),c=['#0a6be0','#079c6b','#5a45d6','#c97a06','#b4308a','#2a8fa8'][[...String(id)].reduce((a,ch)=>a+ch.charCodeAt(0),0)%6];return `<span class="av" style="background:${c}">${esc(i)}</span>`};
-const talk=id=>M.filter(m=>m.sender_id==id||m.recipient_id==id).sort((a,b)=>a.created_at.localeCompare(b.created_at));
-function msgs(){
- if(!msgOK)return card('Messagerie indisponible','<p>Exécutez le script mise_a_jour_2.sql dans Supabase (SQL Editor), puis actualisez.</p><button class="btn b" data-reload="1">Actualiser</button>');
- if(chat){const u=DIR.find(x=>x.id==chat);return `<section class="card"><div class="row" style="border:0;padding-top:0"><button class="mini" data-back="1" aria-label="Retour">←</button>${av(chat)}<div><b>${esc(u?.name||'Utilisateur')}</b><small>${esc(roleName(u))}</small></div></div><div id="thread" class="thread"></div><div class="composer"><textarea id="msg" rows="1" maxlength="2000" placeholder="Votre message">${esc(draft)}</textarea><button class="btn b" data-send="1">Envoyer</button></div></section>`}
- const last=id=>talk(id).pop(),rows=DIR.filter(u=>u.id!=me.id).sort((a,b)=>(last(b.id)?.created_at||'').localeCompare(last(a.id)?.created_at||'')||a.name.localeCompare(b.name));
- const notif='Notification' in window&&Notification.permission=='default'?'<button class="btn b" data-notif="1">🔔 Activer les notifications</button>':'';
- return card('Messagerie',rows.map(u=>{const l=last(u.id),n=M.filter(m=>m.sender_id==u.id&&m.recipient_id==me.id&&!m.read_at).length;return `<button class="row" data-chat="${u.id}">${av(u.id)}<div><b>${esc(u.name)}</b><small>${l?(l.sender_id==me.id?'Vous : ':'')+esc(l.body.slice(0,60)):esc(roleName(u))}</small></div><span class="tm">${l?(new Date(l.created_at).toDateString()==new Date().toDateString()?hm(new Date(l.created_at)):new Date(l.created_at).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'})):''}${n?`<br><span class="pill">${n}</span>`:''}</span></button>`}).join('')||'<p>Aucun autre utilisateur actif.</p>')+notif;
-}
-function renderThread(){
- const el=$('thread');if(!el||!chat)return;let day='',h='';
- const l=talk(chat);l.forEach(m=>{const d=new Date(m.created_at);if(d.toDateString()!=day){day=d.toDateString();h+=`<div class="day">${dayLabel(d)}</div>`}const mine=m.sender_id==me.id;h+=`<div class="bub ${mine?'me':'you'}">${esc(m.body)}<small>${hm(d)}${mine?(m.read_at?' · ✓✓ Lu':' · ✓ Envoyé'):''}</small></div>`});
- el.innerHTML=h||'<div class="day">Aucun message. Écrivez le premier.</div>';el.scrollTop=el.scrollHeight;
- if(l.some(m=>m.sender_id==chat&&m.recipient_id==me.id&&!m.read_at)&&!document.hidden)markRead(chat);
-}
-async function markRead(from){const now=new Date().toISOString();let n=0;M.forEach(m=>{if(m.sender_id==from&&m.recipient_id==me.id&&!m.read_at){m.read_at=now;n++}});if(n){drawNav();await db.rpc('canal_mark_read',{p_from:from})}}
-async function send(b){
- const t=$('msg'),body=t?.value.trim();if(!body||!chat)return;if(b)b.disabled=true;
- const {data,error}=await db.rpc('canal_send',{p_to:chat,p_body:body});if(b)b.disabled=false;
- if(error)return toast(error.message);
- t.value='';t.style.height='auto';draft='';gotMsg(data,false);t.focus();
-}
-function gotMsg(m,isNew){
- if(!m||(m.sender_id!=me.id&&m.recipient_id!=me.id))return;
- const i=M.findIndex(x=>x.id==m.id);if(i>=0)M[i]=m;else M.push(m);
- if(isNew&&m.recipient_id==me.id&&!(tab==5&&chat==m.sender_id&&!document.hidden)){
-  toast('Nouveau message de '+who(m.sender_id));try{navigator.vibrate?.(150)}catch(_){}
-  if(document.hidden&&'Notification' in window&&Notification.permission=='granted'){try{new Notification(who(m.sender_id),{body:m.body.slice(0,100)})}catch(_){}}
- }
- if(tab==5){chat?renderThread():render()}drawNav();
-}
-// Temps réel : nouveaux messages, accusés de lecture, paiements des autres utilisateurs
-function listen(){
- if(chn||!db.channel)return;
- chn=db.channel('canal-live')
-  .on('postgres_changes',{event:'INSERT',schema:'public',table:'canal_messages'},e=>gotMsg(e.new,true))
-  .on('postgres_changes',{event:'UPDATE',schema:'public',table:'canal_messages'},e=>gotMsg(e.new,false))
-  .on('postgres_changes',{event:'*',schema:'public',table:'canal_payments'},()=>{clearTimeout(listen.t);listen.t=setTimeout(refresh,700)})
-  .subscribe();
-}
-async function refresh(){
- try{P=(await all('canal_payments')).sort((a,b)=>b.paid_at.localeCompare(a.paid_at));D=await all('canal_dues');H=(await all('canal_houses')).sort((a,b)=>a.name.localeCompare(b.name));if(admin())L=await logs();rc={};
-  if(tab==2&&$('plist'))$('plist').innerHTML=plist();
-  else if(tab==1&&$('list'))$('list').innerHTML=list();
-  else if(!$('dlg').open&&tab!=5&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||''))render()}catch(_){}
-}
-
-// ===== Reçu professionnel : image + PDF, partage WhatsApp =====
-function rr(c,x,y,w,h,r,fill,stroke){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();if(fill){c.fillStyle=fill;c.fill()}if(stroke){c.strokeStyle=stroke;c.lineWidth=2;c.stroke()}}
-function receiptCanvas(p){
- const h=H.find(x=>x.id==p.house_id)||{},W=840,HT=1190,k=1.5,cv=document.createElement('canvas');cv.width=W*k;cv.height=HT*k;
- const c=cv.getContext('2d');c.scale(k,k);
- const FO='system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif',navy='#073a80',blue='#0a6be0',ink='#0b2f6b',mut='#5a6f93',line='#dde7f5',ko=!!p.cancelled_at,green=ko?'#c0392b':'#079c6b';
- const T=(t,x,y,sz,col,wt='400',al='left',mw)=>{c.font=`${wt} ${sz}px ${FO}`;t=String(t??'');if(mw&&c.measureText(t).width>mw){while(t.length>1&&c.measureText(t+'…').width>mw)t=t.slice(0,-1);t+='…'}c.fillStyle=col;c.textAlign=al;c.fillText(t,x,y)};
- const org=S.org_name||'CITÉ PORT – Réseau canal',d=new Date(p.paid_at);
- c.fillStyle='#fff';c.fillRect(0,0,W,HT);
- const g=c.createLinearGradient(0,0,W,0);g.addColorStop(0,navy);g.addColorStop(1,blue);c.fillStyle=g;c.fillRect(0,0,W,210);
- rr(c,40,35,150,140,18,'#fff');
- const im=document.querySelector('header img');
- if(im&&im.naturalWidth){const s=Math.min(126/im.naturalWidth,120/im.naturalHeight),w=im.naturalWidth*s,hh=im.naturalHeight*s;c.drawImage(im,40+(150-w)/2,35+(140-hh)/2,w,hh)}
- T(org,214,88,32,'#fff','700','left',590);
- [S.address,S.phone&&'Tél : '+S.phone,S.email].filter(Boolean).forEach((t,i)=>T(t,214,128+i*30,19,'rgba(255,255,255,.88)','400','left',590));
- T('REÇU DE PAIEMENT',48,276,34,ink,'700');
- const no='N° '+(p.receipt_no||p.id.slice(0,8));c.font=`700 22px ${FO}`;const nw=c.measureText(no).width+40;rr(c,W-48-nw,241,nw,48,24,'#e8f0ff');T(no,W-48-nw/2,273,22,navy,'700','center');
- [['Date et heure',d.toLocaleDateString('fr-FR')+' à '+hm(d)],['Référence transaction',p.reference||'—'],['Client',h.name||'—'],['Téléphone',h.phone||'—'],['Adresse',h.address||'—'],['Motif du paiement',p.motif||'Abonnement canal'],['Mode de paiement',p.method],['Encaissé par',who(p.agent_id)]].forEach(([l,v],i)=>{
-  const x=48+(i%2)*372,y=345+Math.floor(i/2)*88;T(l.toUpperCase(),x,y,14,mut,'700');T(v,x,y+34,24,ink,'600','left',340);if(i%2==0){c.fillStyle=line;c.fillRect(48,y+54,W-96,1.5)}});
- rr(c,48,705,W-96,190,20,ko?'#fdecea':'#e9f8f2',ko?'#f1b4ad':'#a7e3cd');
- T('MONTANT PAYÉ',W/2,745,16,green,'700','center');T(FR(p.amount),W/2,820,60,green,'800','center',W-140);
- if(p.balance_after!=null&&!ko){const z=p.balance_after<=0;T(z?'✔ Solde entièrement réglé':'Reste à payer : '+FR(p.balance_after),W/2,868,24,z?green:'#c97a06','700','center')}
- c.beginPath();c.arc(80,985,32,0,7);c.fillStyle=green;c.fill();c.strokeStyle='#fff';c.lineWidth=6;c.lineCap='round';c.lineJoin='round';c.beginPath();
- if(ko){c.moveTo(68,973);c.lineTo(92,997);c.moveTo(92,973);c.lineTo(68,997)}else{c.moveTo(65,986);c.lineTo(76,997);c.lineTo(95,974)}c.stroke();
- T(ko?'Paiement annulé':'Paiement confirmé',128,983,30,green,'700');T(ko?'Annulé le '+new Date(p.cancelled_at).toLocaleDateString('fr-FR')+' : '+(p.cancel_reason||'')+' — reçu non valable.':'Nous confirmons la bonne réception de ce paiement.',128,1016,19,mut,'400','left',W-176);
- c.fillStyle=line;c.fillRect(48,1070,W-96,1.5);
- T(S.footer||'Merci pour votre confiance.',W/2,1112,22,ink,'600','center',W-96);
- T(`Document généré automatiquement · ${org} · ${p.receipt_no||''}`,W/2,1150,14,mut,'400','center',W-96);
- if(ko){c.save();c.translate(W/2,590);c.rotate(-.35);c.globalAlpha=.28;T('ANNULÉ',0,0,170,'#dc2626','900','center');c.globalAlpha=1;c.restore()}
- return cv;
-}
-async function receiptFile(p){
- const key=p.id+(p.cancelled_at?'x':'');
- if(!rc[key]){const blob=await new Promise(r=>receiptCanvas(p).toBlob(r,'image/png'));rc[key]={blob,url:URL.createObjectURL(blob),name:'Recu-'+(p.receipt_no||p.id.slice(0,8))}}
- return rc[key];
-}
-async function showReceipt(p){const r=await receiptFile(p),e=$('rimg');if(e)e.innerHTML=`<img class="rimg" src="${r.url}" alt="Reçu ${esc(p.receipt_no||'')}">`;jsl().catch(()=>{})}
-const waMsg=(p,h)=>`Bonjour ${h?.name||''}, nous vous confirmons la réception de votre paiement de ${FR(p.amount)}. Veuillez trouver ci-joint votre reçu de paiement n° ${p.receipt_no||''}. Merci pour votre confiance.\n${S.org_name||'CITÉ PORT – Réseau canal'}`;
-async function shareWA(p){
- const h=H.find(x=>x.id==p.house_id)||{},r=await receiptFile(p),msg=waMsg(p,h),file=new File([r.blob],r.name+'.png',{type:'image/png'});
- if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],text:msg,title:'Reçu '+(p.receipt_no||'')});return}catch(e){if(e.name=='AbortError')return}}
- saveBlob(r.blob,r.name+'.png');go(wa(h.phone,msg));toast('Reçu téléchargé : joignez-le à la conversation WhatsApp du client.');
-}
-const jsl=()=>window.jspdf?Promise.resolve():new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';s.onload=ok;s.onerror=ko;document.head.append(s)});
-async function pdf(p){
- const r=await receiptFile(p);
- try{await jsl();const u=await new Promise(res=>{const f=new FileReader();f.onload=()=>res(f.result);f.readAsDataURL(r.blob)});const d=new window.jspdf.jsPDF({unit:'mm',format:'a5'});d.addImage(u,'PNG',0,0,148,210);d.save(r.name+'.pdf')}
- catch(e){saveBlob(r.blob,r.name+'.png');toast('PDF indisponible (réseau) : image téléchargée à la place.')}
-}
-document.addEventListener('click',async e=>{
- const b=e.target.closest('button');if(!b)return;const d=b.dataset;
- if(d.in){b.disabled=true;const {error}=await db.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});b.disabled=false;if(error)return toast('E-mail ou mot de passe incorrect, ou réseau indisponible.');load()}
- else if(d.demo){await db.auth.signInWithPassword({email:d.demo+'@demo.sn'});load()}
- else if(d.pwd){const pw=$('np').value;if(pw.length<8)return toast('8 caractères au minimum.');const {error}=await db.auth.updateUser({password:pw});toast(error?error.message:'Mot de passe modifié')}
- else if(d.csv)csv();
- else if(d.out){await db.auth.signOut();try{await db.removeAllChannels()}catch(_){}chn=null;tab=0;flt=0;q='';U=[];H=[];P=[];D=[];M=[];DIR=[];S={};L=[];chat=null;draft='';rc={};document.title='CITÉ PORT – Réseau canal';login()}
- else if(d.reload)load();
- else if(d.tab){if(+d.tab==5&&tab==5)chat=null;tab=+d.tab;render();scrollTo(0,0)}
- else if(d.chat){chat=d.chat;draft='';render();scrollTo(0,0)}
- else if(d.back){chat=null;render()}
- else if(d.send)send(b);
- else if(d.notif){const r=await Notification.requestPermission();toast(r=='granted'?'Notifications activées.':'Notifications refusées par le navigateur.');render()}
- else if(d.tk)printTicket(P.find(x=>x.id==d.tk));
- else if(d.wa)shareWA(P.find(x=>x.id==d.wa));
- else if(d.pdf)pdf(P.find(x=>x.id==d.pdf));
- else if(d.png){const p=P.find(x=>x.id==d.png),r=await receiptFile(p);saveBlob(r.blob,r.name+'.png')}
- else if(d.more){plim+=100;$('plist').innerHTML=plist()}
- else if(d.savecfg)saveCfg(b)
- else if(d.flt){flt=+d.flt;render()}
- else if(d.act)open(d.act,d.id);
- else if(d.close)$('dlg').close();
- else if(d.ok){b.disabled=true;await save();b.disabled=false}
-});
-function csv(){
- if(SUPABASE_URL=='demo')return toast('Export disponible dans la version réelle.');
- const cell=x=>'"'+String(x??'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
- const rows=[['Date','N° reçu','Référence','Maison','Téléphone','Montant','Mode','Motif','Reste après paiement','Recouvreur','Statut','Motif annulation','Versé'],...P.map(p=>{const h=H.find(x=>x.id==p.house_id);return [new Date(p.paid_at).toLocaleString('fr-FR'),p.receipt_no,p.reference,h?.name,h?.phone,p.amount,p.method,p.motif,p.balance_after,who(p.agent_id),p.cancelled_at?'Annulé':'Valide',p.cancel_reason,p.remitted_at?'oui':'']})];
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(cell).join(';')).join('\n')],{type:'text/csv'}));a.download='paiements.csv';a.click();
-}
-document.addEventListener('input',e=>{const i=e.target.id;
- if(i=='search'){q=e.target.value;$('list').innerHTML=list()}
- else if(i=='msg'){draft=e.target.value;e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,120)+'px'}
- else if(['pq','pag','pst','pfr','pto'].includes(i)){pf={q:$('pq').value,ag:$('pag')?.value||'',st:$('pst').value,from:$('pfr').value,to:$('pto').value};plim=100;$('plist').innerHTML=plist()}
-});
-document.addEventListener('keydown',e=>{if(e.target.id=='msg'&&e.key=='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();send()}});
-if(!SUPABASE_URL||!SUPABASE_ANON_KEY)$('main').innerHTML=card('Configuration à terminer','<p>Renseignez l’adresse et la clé Supabase en haut du script.</p>');
-else{db=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY)}
-</script>   <style>body.sa [data-act="pay"]{display:none}</style>
-<script>
-// Correctif : numéro de téléphone des agents + pas d'encaissement pour le super admin
-const renderBase=render,openBase=open,saveBase=save;
-const champTel=v=>`<input id="utel" type="tel" inputmode="tel" placeholder="Numéro de téléphone" maxlength="20" value="${esc(v)}">`;
-const telValide=t=>!t||/^\+?[\d ]{9,20}$/.test(t);
-
-render=function(){document.body.classList.toggle('sa',me?.role=='SUPER_ADMIN');renderBase()};
-
-open=function(a,id){
-  if(a=='pay'&&me.role=='SUPER_ADMIN')return toast('Le super admin ne fait pas de recouvrement.');
-  openBase(a,id);
-  const u=U.find(x=>x.id==id);
-  if(a=='user'||a=='newagent')$('ad').insertAdjacentHTML('afterend',champTel(u?.phone));
-  if(a=='fiche'&&u?.phone)$('dlg').querySelector('h2').insertAdjacentHTML('afterend',`<p>${link('tel:'+esc(u.phone),'Appeler '+esc(u.phone))}</p>`);
-};
-
-save=async function(){
-  const {a,id}=cur;
-  if(a!='user'&&a!='newagent')return saveBase();
-  const tel=$('utel').value.trim();
-  if(!telValide(tel))return toast('Numéro de téléphone incorrect.');
-  const ecrire=async(qui,champs)=>{
-    const {data,error}=await db.from('canal_users').update(champs).eq('id',qui).select();
-    return error?error.message:data.length?null:'Modification non autorisée.';
-  };
-  if(a=='user'){
-    const err=await ecrire(id,{name:$('n').value.trim(),zone:$('ad').value.trim(),phone:tel||null,active:!!$('s').value});
-    if(err)return toast(err);
-    $('dlg').close();await load();return toast('Enregistré');
+  function peindre(){
+    if(!me||!db)return;
+    let el=$('acct');
+    if(!el){el=document.createElement('div');el.id='acct';el.className='acct';$('main').insertAdjacentElement('beforebegin',el)}
+    el.innerHTML=`<span>${bloc()}</span>${badge()}`;
+    // Menu de profil (onglet « Plus » → carte « Mon compte »)
+    const np=$('np');
+    if(np&&np.previousElementSibling&&!document.getElementById('acct2')){
+      np.previousElementSibling.insertAdjacentHTML('afterend',`<p id="acct2" style="margin:4px 0 10px">${bloc()} ${badge()}</p>`);
+    }
   }
-  const avant=U.map(u=>u.id);
-  await saveBase();
-  if($('dlg').open||!tel)return;
-  const nouveau=U.find(u=>!avant.includes(u.id));
-  const err=nouveau?await ecrire(nouveau.id,{phone:tel}):'Ajoutez le numéro avec le bouton « Modifier ».';
-  if(err)return toast(err);
-  await load();toast('Compte créé avec son numéro');
-};
+  async function lireEmail(){
+    try{const {data:{session}}=await db.auth.getSession();email=session?.user?.email||''}catch(_){}
+    peindre();
+  }
+
+  const renderPrec=render;
+  render=function(){
+    renderPrec();
+    peindre();
+    if(!email)lireEmail();
+  };
+
+  // Mise à jour à la connexion / déconnexion
+  db.auth.onAuthStateChange((ev,s)=>{
+    email=s?.user?.email||'';
+    if(!s){$('acct')?.remove()}
+  });
+})();
 </script>
-<script src="canal-offline.js"></script>
-</body></html>
