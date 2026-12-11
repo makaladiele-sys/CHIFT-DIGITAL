@@ -3,7 +3,7 @@
    À charger APRÈS le script principal et le correctif existant, juste avant </body>. Ne pas utiliser "use strict". */
 (function () {
   /* ---------- État ---------- */
-  let BASE = null, OPS = [], pendingN = 0, offlineData = false, syncing = false, loading = false, renders = 0, lastSnap = 0;
+  let BASE = null, OPS = [], pendingN = 0, offlineData = false, syncing = false, loading = false, renders = 0, lastSnap = 0, lastRef = 0, hch = null;
   const NEEDS_NET = 'Cette action nécessite une connexion Internet.';
 
   /* ---------- Utilitaires ---------- */
@@ -164,7 +164,7 @@
       const failed = renders == r0 && (/Chargement impossible/.test(m) || (/Se connecter/.test(m) && hasToken()));
       if (failed && await kvGet('snap').catch(() => null)) return await loadOffline();
       if (renders == r0) return; // compte bloqué ou écran de connexion : on ne montre jamais de données locales
-      offlineData = false; capture(); await saveSnap(); await recompute();
+      offlineData = false; lastRef = Date.now(); capture(); await saveSnap(); await recompute(); listenHouses();
       if (OPS.some(live)) render(); else updateNet();
       const msg = s ? [s.ok ? s.ok + ' opération(s) synchronisée(s)' : '', s.rej ? s.rej + ' rejetée(s) : voir « Plus »' : '', s.auth ? 'Session expirée : reconnectez-vous' : ''].filter(Boolean).join(' · ') : '';
       if (msg) toast(msg);
@@ -177,10 +177,25 @@
   const refreshB = refresh;
   refresh = async function () {
     await refreshB();
+    lastRef = Date.now();
     capture();
-    if (OPS.some(live)) { await recompute(); if (idle()) render(); }
+    if (OPS.some(live)) await recompute();
     else if (Date.now() - lastSnap > 30000) saveSnap();
+    if (tab == 1 && $('list')) $('list').innerHTML = listX();
+    else if (OPS.some(live) && idle()) render();
   };
+
+  /* Temps réel : une maison ajoutée ou modifiée sur un appareil apparaît sur les autres (recouvreur, admin, super admin) */
+  function listenHouses() {
+    try {
+      if (!db || !db.channel || (hch && db.getChannels().includes(hch))) return;
+      const go = () => { clearTimeout(listenHouses.t); listenHouses.t = setTimeout(() => refresh(), 800); };
+      hch = db.channel('canal-houses-live')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'canal_houses' }, go)
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'canal_dues' }, go)
+        .subscribe();
+    } catch (_) {}
+  }
 
   /* ---------- Maisons : « Non attribuée » clair, visible, filtrable ---------- */
   const pendH = () => new Set(OPS.filter(o => live(o) && o.type == 'house').map(o => o.row.id));
@@ -347,11 +362,14 @@
   }
   addEventListener('online', () => { updateNet(); setTimeout(tick, 600); });
   addEventListener('offline', updateNet);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    tick();
+    if (navigator.onLine && !offlineData && me && Date.now() - lastRef > 60000 && idle()) refresh();
+  });
   setInterval(tick, 15000);
 
   /* ---------- Démarrage ---------- */
   try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (_) {}
   refreshOps().then(() => { if (typeof db !== 'undefined' && db) load(); });
 })();
-
