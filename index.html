@@ -45,8 +45,8 @@ button.row{width:100%;text-align:left;background:none}
 <nav id="nav" hidden></nav><div id="toast" role="status"></div><dialog id="dlg"></dialog>
 <script>
 // À REMPLIR : Supabase > Project Settings > API (clé « anon public » uniquement, jamais « service_role »)
-const SUPABASE_URL='';
-const SUPABASE_ANON_KEY='';
+const SUPABASE_URL='https://hcqjihcxtptebrsfbtmw.supabase.co';
+const SUPABASE_ANON_KEY='sb_publishable_QBHv9gOgl5tM0JFHXzWjHA_mn87hfum';
 const $=id=>document.getElementById(id),F=n=>n.toLocaleString('fr-FR')+' F',esc=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 let db,me,U=[],H=[],P=[],D=[],q='',tab=0,flt=0,cur,M=[],DIR=[],S={},L=[],chat=null,draft='',pf={q:'',ag:'',st:'',from:'',to:''},plim=100,msgOK=true,rc={},chn=null;
 const month=()=>new Date().toISOString().slice(0,7)+'-01T00:00:00Z';
