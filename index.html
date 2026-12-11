@@ -340,4 +340,44 @@ document.addEventListener('input',e=>{const i=e.target.id;
 document.addEventListener('keydown',e=>{if(e.target.id=='msg'&&e.key=='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();send()}});
 if(!SUPABASE_URL||!SUPABASE_ANON_KEY)$('main').innerHTML=card('Configuration à terminer','<p>Renseignez l’adresse et la clé Supabase en haut du script.</p>');
 else{db=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);load()}
-</script></body></html>
+</script>   <style>body.sa [data-act="pay"]{display:none}</style>
+<script>
+// Correctif : numéro de téléphone des agents + pas d'encaissement pour le super admin
+const renderBase=render,openBase=open,saveBase=save;
+const champTel=v=>`<input id="utel" type="tel" inputmode="tel" placeholder="Numéro de téléphone" maxlength="20" value="${esc(v)}">`;
+const telValide=t=>!t||/^\+?[\d ]{9,20}$/.test(t);
+
+render=function(){document.body.classList.toggle('sa',me?.role=='SUPER_ADMIN');renderBase()};
+
+open=function(a,id){
+  if(a=='pay'&&me.role=='SUPER_ADMIN')return toast('Le super admin ne fait pas de recouvrement.');
+  openBase(a,id);
+  const u=U.find(x=>x.id==id);
+  if(a=='user'||a=='newagent')$('ad').insertAdjacentHTML('afterend',champTel(u?.phone));
+  if(a=='fiche'&&u?.phone)$('dlg').querySelector('h2').insertAdjacentHTML('afterend',`<p>${link('tel:'+esc(u.phone),'Appeler '+esc(u.phone))}</p>`);
+};
+
+save=async function(){
+  const {a,id}=cur;
+  if(a!='user'&&a!='newagent')return saveBase();
+  const tel=$('utel').value.trim();
+  if(!telValide(tel))return toast('Numéro de téléphone incorrect.');
+  const ecrire=async(qui,champs)=>{
+    const {data,error}=await db.from('canal_users').update(champs).eq('id',qui).select();
+    return error?error.message:data.length?null:'Modification non autorisée.';
+  };
+  if(a=='user'){
+    const err=await ecrire(id,{name:$('n').value.trim(),zone:$('ad').value.trim(),phone:tel||null,active:!!$('s').value});
+    if(err)return toast(err);
+    $('dlg').close();await load();return toast('Enregistré');
+  }
+  const avant=U.map(u=>u.id);
+  await saveBase();
+  if($('dlg').open||!tel)return;
+  const nouveau=U.find(u=>!avant.includes(u.id));
+  const err=nouveau?await ecrire(nouveau.id,{phone:tel}):'Ajoutez le numéro avec le bouton « Modifier ».';
+  if(err)return toast(err);
+  await load();toast('Compte créé avec son numéro');
+};
+</script>
+   </body></html>
