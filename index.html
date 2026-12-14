@@ -89,7 +89,17 @@ async function load(){
 }
 function login(){$('nav').hidden=true;$('main').innerHTML=card('Connexion','<input id="em" type="email" placeholder="E-mail" autocomplete="username"><input id="pw" type="password" placeholder="Mot de passe" autocomplete="current-password"><button class="btn b" data-in="1">Se connecter</button>'+(SUPABASE_URL=='demo'?'<button class="btn" data-demo="admin">Essayer comme Admin</button><button class="btn" data-demo="moussa">Essayer comme Recouvreur</button>':''))}
 const stat=id=>{const l=H.filter(h=>h.active&&h.agent_id==id);return `${l.filter(h=>!due(h)).length}/${l.length} maisons à jour · encaissé ${F(sum(thisMonth().filter(p=>p.agent_id==id)))}<br>Espèces à verser : <b>${F(sum(held(id)))}</b>`};
-const agents=()=>U.filter(u=>u.role=='AGENT');
+const agents=()=>U.filter(u=>u.role=='AGENT'&&!u.deleted_at);
+const peutSupprimer=u=>u.id!=me.id&&(u.role=='AGENT'||(u.role=='ADMIN'&&me.role=='SUPER_ADMIN'));
+async function supprimerCompte(id){
+ const u=U.find(x=>x.id==id);
+ if(!navigator.onLine)return toast('Connexion requise pour supprimer.');
+ if(held(id).length)return toast('Validez d’abord son versement : '+F(sum(held(id)))+' en espèces.');
+ if(!confirm(`Supprimer le compte de « ${u.name} » ?\nSa connexion sera coupée et ses maisons passeront en « Non attribuée ».\nL’historique des paiements est conservé.`))return;
+ const {error}=await db.rpc('canal_delete_user',{p_id:id});
+ if(error)return toast(error.message);
+ await load();toast('Compte supprimé');
+}
 const houses=()=>H.filter(h=>!h.deleted_at);
 const houseRow=h=>row(h.name,`${esc(h.address)}<br>Payeur : <b>${esc(h.payer||h.name)}</b>${h.phone?' · '+esc(h.phone):''}<br>${F(h.fee)} / mois · ${esc(who(h.agent_id))}${h.active?'':' · Résilié'}`,admin()?btn('house',h.id,'Modifier')+`<button class="mini" data-delh="${h.id}">Supprimer</button>`:'');
 const trouve=(h,t)=>[h.name,h.payer,h.address,h.phone].join(' ').toLowerCase().includes(t.toLowerCase());
@@ -98,7 +108,7 @@ let hlim=60,hq='';const list=()=>{if(q!==hq){hlim=60;hq=q}const l=houses().filte
 // ===== Paiements : encaisser et relancer =====
 let ptab=0,dq='',dlim=60;
 const relance=h=>`Bonjour ${h.payer||h.name},\n\nSauf erreur de notre part, l’abonnement au réseau canal du domicile « ${h.name} »${h.address?' ('+h.address+')':''} présente un solde impayé de ${FR(due(h))}, soit environ ${Math.ceil(due(h)/h.fee)} mois.\n\nNous vous prions de bien vouloir procéder à son règlement dans les meilleurs délais, en espèces, par Wave ou par Orange Money. Si ce paiement a déjà été effectué, merci de nous communiquer sa référence.\n\nNous vous remercions de votre confiance.\n\nCordialement,\n${S.org_name||'CITÉ PORT – Réseau canal'}${S.phone?'\nTél : '+S.phone:''}`;
-const dueRow=h=>row(h.name,`Payeur : ${esc(h.payer||h.name)} · ${esc(h.address)}<br>${late(h)}`,btn('pay',h.id,'Encaisser')+(h.phone?link(esc(wa(h.phone,relance(h))),'Relancer (WhatsApp)')+link(`sms:${esc(String(h.phone).replace(/[^\d+]/g,''))}?body=${encodeURIComponent(relance(h))}`,'SMS')+link('tel:'+esc(h.phone),'Appeler'):''));
+const dueRow=h=>row(h.name,`Payeur : ${esc(h.payer||h.name)} · ${esc(h.address)}<br>${late(h)}${h.active?'':' · Résilié'}`,btn('pay',h.id,'Encaisser')+(h.phone?link(esc(wa(h.phone,relance(h))),'Relancer (WhatsApp)')+link(`sms:${esc(String(h.phone).replace(/[^\d+]/g,''))}?body=${encodeURIComponent(relance(h))}`,'SMS')+link('tel:'+esc(h.phone),'Appeler'):''));
 function dlist(){const l=houses().filter(h=>due(h)&&trouve(h,dq));return `<small>${l.length} maison(s) · reste à recouvrer ${F(l.reduce((t,h)=>t+due(h),0))}</small>`+(l.slice(0,dlim).map(dueRow).join('')||'<p>Aucun impayé.</p>')+(l.length>dlim?'<button class="btn b" data-dmore="1">Voir plus</button>':'')}
 async function supprimerMaison(id){
  const h=H.find(x=>x.id==id);
@@ -111,7 +121,7 @@ async function supprimerMaison(id){
 }
 function report(){
  const m=thisMonth(),line=(t,l)=>row(t,l.length+' paiement(s)',`<em>${F(sum(l))}</em>`);
- return card('Rapport du mois',['Espèces','Wave','Orange Money'].map(x=>line(x,m.filter(p=>p.method==x))).join('')+line('Total',m))+(admin()?card('Par recouvreur',U.map(u=>line(u.name,m.filter(p=>p.agent_id==u.id))).join(''))+'<button class="btn b" data-csv="1">Exporter les paiements (Excel/CSV)</button>'+cfg()+logCard():'')+card('Mon compte',`<p>${esc(me.name)}</p><input id="np" type="password" placeholder="Nouveau mot de passe (8 caractères)" autocomplete="new-password"><button class="btn b" data-pwd="1">Changer le mot de passe</button>`)+'<button class="btn b" data-out="1">Se déconnecter</button>';
+ return card('Rapport du mois',['Espèces','Wave','Orange Money'].map(x=>line(x,m.filter(p=>p.method==x))).join('')+line('Total',m))+(admin()?card('Par recouvreur',U.filter(u=>!u.deleted_at||m.some(p=>p.agent_id==u.id)).map(u=>line(u.name,m.filter(p=>p.agent_id==u.id))).join(''))+'<button class="btn b" data-csv="1">Exporter les paiements (Excel/CSV)</button>'+cfg()+logCard():'')+card('Mon compte',`<p>${esc(me.name)}</p><input id="np" type="password" placeholder="Nouveau mot de passe (8 caractères)" autocomplete="new-password"><button class="btn b" data-pwd="1">Changer le mot de passe</button>`)+'<button class="btn b" data-out="1">Se déconnecter</button>';
 }
 function view(){
  const act=H.filter(h=>h.active);
@@ -119,7 +129,7 @@ function view(){
  if(tab==4)return report();
  if(tab==1)return `<input id="search" placeholder="Rechercher : maison, payeur, adresse, téléphone" value="${esc(q)}">`+(admin()?'<button class="btn b" data-act="house">Ajouter une maison</button>':'')+card('Maisons et payeurs',`<div id="list">${list()}</div>`);
  if(tab==2)return pays();
- if(tab==3)return card('Recouvreurs',U.filter(u=>u.id!=me.id).map(u=>row(u.name+(u.active?'':' (bloqué)'),esc(u.zone)+'<br>'+stat(u.id),btn('fiche',u.id,'Fiche')+(held(u.id).length?btn('remit',u.id,'Valider le versement'):'')+btn('user',u.id,'Modifier'))).join(''))+'<button class="btn b" data-act="newagent">➕ Ajouter un recouvreur</button>';
+ if(tab==3)return card('Recouvreurs',U.filter(u=>u.id!=me.id&&!u.deleted_at).map(u=>row(u.name+(u.active?'':' (bloqué)'),esc(u.zone)+'<br>'+stat(u.id),btn('fiche',u.id,'Fiche')+(held(u.id).length?btn('remit',u.id,'Valider le versement'):'')+btn('user',u.id,'Modifier')+(peutSupprimer(u)?`<button class="mini" data-delu="${u.id}">Supprimer</button>`:''))).join(''))+'<button class="btn b" data-act="newagent">➕ Ajouter un recouvreur</button>';
  const rest=act.reduce((t,h)=>t+due(h),0);
  return kpi([[F(sum(thisMonth())),'Encaissé ce mois','green'],[F(rest),'Reste à recouvrer','orange'],[act.length,'Maisons abonnées','blue'],[F(admin()?agents().reduce((t,u)=>t+sum(held(u.id)),0):sum(held(me.id))),'Espèces à verser','navy']])+dash()+(admin()?card('Suivi des recouvreurs',agents().map(u=>row(u.name,stat(u.id))).join('')):'')+'<button class="btn b" data-reload="1">Actualiser</button>';
 }
@@ -233,7 +243,7 @@ const talk=id=>M.filter(m=>m.sender_id==id||m.recipient_id==id).sort((a,b)=>a.cr
 function msgs(){
  if(!msgOK)return card('Messagerie indisponible','<p>Exécutez le script mise_a_jour_2.sql dans Supabase (SQL Editor), puis actualisez.</p><button class="btn b" data-reload="1">Actualiser</button>');
  if(chat){const u=DIR.find(x=>x.id==chat);return `<section class="card"><div class="row" style="border:0;padding-top:0"><button class="mini" data-back="1" aria-label="Retour">←</button>${av(chat)}<div><b>${esc(u?.name||'Utilisateur')}</b><small>${esc(roleName(u))}</small></div></div><div id="thread" class="thread"></div><div class="composer"><textarea id="msg" rows="1" maxlength="2000" placeholder="Votre message">${esc(draft)}</textarea><button class="btn b" data-send="1">Envoyer</button></div></section>`}
- const last=id=>talk(id).pop(),rows=DIR.filter(u=>u.id!=me.id).sort((a,b)=>(last(b.id)?.created_at||'').localeCompare(last(a.id)?.created_at||'')||a.name.localeCompare(b.name));
+ const last=id=>talk(id).pop(),rows=DIR.filter(u=>u.id!=me.id&&!U.find(x=>x.id==u.id)?.deleted_at).sort((a,b)=>(last(b.id)?.created_at||'').localeCompare(last(a.id)?.created_at||'')||a.name.localeCompare(b.name));
  const notif='Notification' in window&&Notification.permission=='default'?'<button class="btn b" data-notif="1">🔔 Activer les notifications</button>':'';
  return card('Messagerie',rows.map(u=>{const l=last(u.id),n=M.filter(m=>m.sender_id==u.id&&m.recipient_id==me.id&&!m.read_at).length;return `<button class="row" data-chat="${u.id}">${av(u.id)}<div><b>${esc(u.name)}</b><small>${l?(l.sender_id==me.id?'Vous : ':'')+esc(l.body.slice(0,60)):esc(roleName(u))}</small></div><span class="tm">${l?(new Date(l.created_at).toDateString()==new Date().toDateString()?hm(new Date(l.created_at)):new Date(l.created_at).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'})):''}${n?`<br><span class="pill">${n}</span>`:''}</span></button>`}).join('')||'<p>Aucun autre utilisateur actif.</p>')+notif;
 }
@@ -312,7 +322,7 @@ async function receiptFile(p){
  return rc[key];
 }
 async function showReceipt(p){const r=await receiptFile(p),e=$('rimg');if(e)e.innerHTML=`<img class="rimg" src="${r.url}" alt="Reçu ${esc(p.receipt_no||'')}">`;jsl().catch(()=>{})}
-const waMsg=(p,h)=>`Bonjour ${h?.name||''}, nous vous confirmons la réception de votre paiement de ${FR(p.amount)}. Veuillez trouver ci-joint votre reçu de paiement n° ${p.receipt_no||''}. Merci pour votre confiance.\n${S.org_name||'CITÉ PORT – Réseau canal'}`;
+const waMsg=(p,h)=>`Bonjour ${h?.payer||h?.name||''}, nous vous confirmons la réception de votre paiement de ${FR(p.amount)}. Veuillez trouver ci-joint votre reçu de paiement n° ${p.receipt_no||''}. Merci pour votre confiance.\n${S.org_name||'CITÉ PORT – Réseau canal'}`;
 async function shareWA(p){
  const h=H.find(x=>x.id==p.house_id)||{},r=await receiptFile(p),msg=waMsg(p,h),file=new File([r.blob],r.name+'.png',{type:'image/png'});
  if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],text:msg,title:'Reçu '+(p.receipt_no||'')});return}catch(e){if(e.name=='AbortError')return}}
@@ -336,6 +346,7 @@ document.addEventListener('click',async e=>{
  else if(d.ptab){ptab=+d.ptab;render()}
  else if(d.dmore){dlim+=60;$('dlist').innerHTML=dlist()}
  else if(d.delh)supprimerMaison(d.delh)
+ else if(d.delu)supprimerCompte(d.delu)
  else if(d.chat){chat=d.chat;draft='';render();scrollTo(0,0)}
  else if(d.back){chat=null;render()}
  else if(d.send)send(b);
