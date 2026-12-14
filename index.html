@@ -105,10 +105,28 @@ const houseRow=h=>row(h.name,`${esc(h.address)}<br>Payeur : <b>${esc(h.payer||h.
 const trouve=(h,t)=>[h.name,h.payer,h.address,h.phone].join(' ').toLowerCase().includes(t.toLowerCase());
 let hlim=60,hq='';const list=()=>{if(q!==hq){hlim=60;hq=q}const l=houses().filter(h=>trouve(h,q));return l.slice(0,hlim).map(houseRow).join('')+(l.length>hlim?`<button class="btn b" data-hmore="1">Voir plus (${l.length-hlim} restantes)</button>`:'')};
 
+// ===== Mois de l'année : les paiements règlent d'abord les mois les plus anciens =====
+const nomMois=(m,f='long')=>new Date(m+'-15T12:00:00Z').toLocaleDateString('fr-FR',{month:f,year:'numeric'});
+function moisDe(h){
+ let paye=sum(live().filter(p=>String(p.house_id)==String(h.id)));
+ return D.filter(d=>d.month&&String(d.house_id)==String(h.id)).sort((a,b)=>a.month.localeCompare(b.month)).map(d=>{const x=Math.min(paye,d.amount);paye-=x;return{m:d.month.slice(0,7),reste:d.amount-x}});
+}
+const moisDus=h=>moisDe(h).filter(x=>x.reste>0);
+const motifMois=l=>'Abonnement canal : '+nomMois(l[0].m,'short')+(l.length>1?' à '+nomMois(l[l.length-1].m,'short'):'');
+function moisUI(h){
+ const tous=moisDe(h),dus=tous.filter(x=>x.reste>0);if(!dus.length)return;
+ const an=String(new Date().getFullYear()),grille=Array.from({length:12},(_,i)=>{const m=an+'-'+String(i+1).padStart(2,'0'),x=tous.find(t=>t.m==m),etat=!x?['—','var(--line)','var(--mut)']:!x.reste?['Payé','var(--green)','#fff']:['Dû','var(--orange)','#fff'];
+  return `<div style="background:${etat[1]};color:${etat[2]};border-radius:8px;padding:4px;text-align:center;font-size:12px">${new Date(m+'-15').toLocaleDateString('fr-FR',{month:'short'})}<br><b>${etat[0]}</b></div>`}).join('');
+ let cumul=0;const opts=dus.map((x,i)=>{cumul+=x.reste;return `<option value="${i}" data-s="${cumul}" ${i==dus.length-1?'selected':''}>${nomMois(x.m)} — total ${F(cumul)}</option>`}).join('');
+ $('v').insertAdjacentHTML('beforebegin',`<b>Année ${an}</b><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:6px 0 10px">${grille}</div><label for="jm">Payer jusqu’au mois de</label><select id="jm">${opts}</select>`);
+ $('mo').value=motifMois(dus);
+ $('jm').onchange=e=>{$('v').value=e.target.selectedOptions[0].dataset.s;$('mo').value=motifMois(dus.slice(0,+e.target.value+1))};
+}
+
 // ===== Paiements : encaisser et relancer =====
 let ptab=0,dq='',dlim=60;
-const relance=h=>`Bonjour ${h.payer||h.name},\n\nSauf erreur de notre part, l’abonnement au réseau canal du domicile « ${h.name} »${h.address?' ('+h.address+')':''} présente un solde impayé de ${FR(due(h))}, soit environ ${Math.ceil(due(h)/h.fee)} mois.\n\nNous vous prions de bien vouloir procéder à son règlement dans les meilleurs délais, en espèces, par Wave ou par Orange Money. Si ce paiement a déjà été effectué, merci de nous communiquer sa référence.\n\nNous vous remercions de votre confiance.\n\nCordialement,\n${S.org_name||'CITÉ PORT – Réseau canal'}${S.phone?'\nTél : '+S.phone:''}`;
-const dueRow=h=>row(h.name,`Payeur : ${esc(h.payer||h.name)} · ${esc(h.address)}<br>${late(h)}${h.active?'':' · Résilié'}`,btn('pay',h.id,'Encaisser')+(h.phone?link(esc(wa(h.phone,relance(h))),'Relancer (WhatsApp)')+link(`sms:${esc(String(h.phone).replace(/[^\d+]/g,''))}?body=${encodeURIComponent(relance(h))}`,'SMS')+link('tel:'+esc(h.phone),'Appeler'):''));
+const relance=h=>`Bonjour ${h.payer||h.name},\n\nSauf erreur de notre part, l’abonnement au réseau canal du domicile « ${h.name} »${h.address?' ('+h.address+')':''} présente un solde impayé de ${FR(due(h))}, soit environ ${Math.ceil(due(h)/h.fee)} mois.${moisDus(h).length?'\nMois concernés : '+moisDus(h).map(x=>nomMois(x.m)).join(', ')+'.':''}\n\nNous vous prions de bien vouloir procéder à son règlement dans les meilleurs délais, en espèces, par Wave ou par Orange Money. Si ce paiement a déjà été effectué, merci de nous communiquer sa référence.\n\nNous vous remercions de votre confiance.\n\nCordialement,\n${S.org_name||'CITÉ PORT – Réseau canal'}${S.phone?'\nTél : '+S.phone:''}`;
+const dueRow=h=>row(h.name,`Payeur : ${esc(h.payer||h.name)} · ${esc(h.address)}<br>${late(h)}${h.active?'':' · Résilié'}${moisDus(h).length?'<br>Mois dus : '+moisDus(h).map(x=>nomMois(x.m,'short')).join(', '):''}`,btn('pay',h.id,'Encaisser')+(h.phone?link(esc(wa(h.phone,relance(h))),'Relancer (WhatsApp)')+link(`sms:${esc(String(h.phone).replace(/[^\d+]/g,''))}?body=${encodeURIComponent(relance(h))}`,'SMS')+link('tel:'+esc(h.phone),'Appeler'):''));
 function dlist(){const l=houses().filter(h=>due(h)&&trouve(h,dq));return `<small>${l.length} maison(s) · reste à recouvrer ${F(l.reduce((t,h)=>t+due(h),0))}</small>`+(l.slice(0,dlim).map(dueRow).join('')||'<p>Aucun impayé.</p>')+(l.length>dlim?'<button class="btn b" data-dmore="1">Voir plus</button>':'')}
 async function supprimerMaison(id){
  const h=H.find(x=>x.id==id);
@@ -129,7 +147,7 @@ function view(){
  if(tab==4)return report();
  if(tab==1)return `<input id="search" placeholder="Rechercher : maison, payeur, adresse, téléphone" value="${esc(q)}">`+(admin()?'<button class="btn b" data-act="house">Ajouter une maison</button>':'')+card('Maisons et payeurs',`<div id="list">${list()}</div>`);
  if(tab==2)return pays();
- if(tab==3)return card('Recouvreurs',U.filter(u=>u.id!=me.id&&!u.deleted_at).map(u=>row(u.name+(u.active?'':' (bloqué)'),esc(u.zone)+'<br>'+stat(u.id),btn('fiche',u.id,'Fiche')+(held(u.id).length?btn('remit',u.id,'Valider le versement'):'')+btn('user',u.id,'Modifier')+(peutSupprimer(u)?`<button class="mini" data-delu="${u.id}">Supprimer</button>`:''))).join(''))+'<button class="btn b" data-act="newagent">➕ Ajouter un recouvreur</button>';
+ if(tab==3)return card('Recouvreurs',U.filter(u=>u.id!=me.id&&!u.deleted_at).map(u=>row(u.name+(u.active?'':' (bloqué)'),esc(u.zone)+'<br>'+stat(u.id),btn('fiche',u.id,'Fiche')+(held(u.id).length?btn('remit',u.id,'Valider le versement'):'')+(peutSupprimer(u)?btn('user',u.id,'Modifier'):'')+(peutSupprimer(u)?`<button class="mini" data-delu="${u.id}">Supprimer</button>`:''))).join(''))+'<button class="btn b" data-act="newagent">➕ Ajouter un recouvreur</button>';
  const rest=act.reduce((t,h)=>t+due(h),0);
  return kpi([[F(sum(thisMonth())),'Encaissé ce mois','green'],[F(rest),'Reste à recouvrer','orange'],[act.length,'Maisons abonnées','blue'],[F(admin()?agents().reduce((t,u)=>t+sum(held(u.id)),0):sum(held(me.id))),'Espèces à verser','navy']])+dash()+(admin()?card('Suivi des recouvreurs',agents().map(u=>row(u.name,stat(u.id))).join('')):'')+'<button class="btn b" data-reload="1">Actualiser</button>';
 }
@@ -147,7 +165,7 @@ function open(a,id){
  else if(a=='fiche'){ok=false;c=`<h2>${esc(u.name)}</h2><p>${stat(id)}</p>`+houses().filter(x=>x.agent_id==id).map(x=>row(x.name,due(x)?'Reste '+F(due(x)):'À jour')).join('')}
  else if(a=='remit'){cur.ids=held(id).map(p=>p.id);c=`<h2>Avez-vous reçu ${F(sum(held(id)))} de ${esc(u.name)} ?</h2>`}
  else c='<h2>Annuler ce paiement ?</h2><p>L’annulation est définitive et enregistrée dans le journal.</p><input id="rs" placeholder="Motif d’annulation (obligatoire)" maxlength="200">';
- document.body.append($('toast'));$('dlg').innerHTML=c+(ok?'<button class="btn" data-ok="1">Confirmer</button>':'')+'<button class="btn b" data-close="1">Retour</button>';$('dlg').showModal();
+ document.body.append($('toast'));$('dlg').innerHTML=c+(ok?'<button class="btn" data-ok="1">Confirmer</button>':'')+'<button class="btn b" data-close="1">Retour</button>';$('dlg').showModal();if(a=='pay')moisUI(h);
 }
 async function save(){
  const {a,id,ids}=cur,now=new Date().toISOString(),v=i=>$(i).value.trim();let r;
