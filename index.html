@@ -90,8 +90,25 @@ async function load(){
 function login(){$('nav').hidden=true;$('main').innerHTML=card('Connexion','<input id="em" type="email" placeholder="E-mail" autocomplete="username"><input id="pw" type="password" placeholder="Mot de passe" autocomplete="current-password"><button class="btn b" data-in="1">Se connecter</button>'+(SUPABASE_URL=='demo'?'<button class="btn" data-demo="admin">Essayer comme Admin</button><button class="btn" data-demo="moussa">Essayer comme Recouvreur</button>':''))}
 const stat=id=>{const l=H.filter(h=>h.active&&h.agent_id==id);return `${l.filter(h=>!due(h)).length}/${l.length} maisons à jour · encaissé ${F(sum(thisMonth().filter(p=>p.agent_id==id)))}<br>Espèces à verser : <b>${F(sum(held(id)))}</b>`};
 const agents=()=>U.filter(u=>u.role=='AGENT');
-const houseRow=h=>row(h.name,`${esc(h.address)} · ${esc(who(h.agent_id))}${h.active?'':' · Résilié'}<br>${late(h)}`,(due(h)?btn('pay',h.id,'Encaisser'):'')+(h.phone?link('tel:'+esc(h.phone),'Appeler')+(due(h)?link(wa(h.phone,`Bonjour ${h.name}, votre abonnement canal présente un solde de ${F(due(h))}. Merci. CITÉ PORT`),'Relancer'):''):'')+(admin()?btn('house',h.id,'Modifier'):''));
-let hlim=60,hq='',hf=0;const list=()=>{if(q!==hq||flt!==hf){hlim=60;hq=q;hf=flt}const l=H.filter(h=>(h.name+' '+h.address+' '+h.phone).toLowerCase().includes(q.toLowerCase())&&(flt==0||(flt==1?due(h):!due(h))));return l.slice(0,hlim).map(houseRow).join('')+(l.length>hlim?`<button class="btn b" data-hmore="1">Voir plus (${l.length-hlim} restantes)</button>`:'')};
+const houses=()=>H.filter(h=>!h.deleted_at);
+const houseRow=h=>row(h.name,`${esc(h.address)}<br>Payeur : <b>${esc(h.payer||h.name)}</b>${h.phone?' · '+esc(h.phone):''}<br>${F(h.fee)} / mois · ${esc(who(h.agent_id))}${h.active?'':' · Résilié'}`,admin()?btn('house',h.id,'Modifier')+`<button class="mini" data-delh="${h.id}">Supprimer</button>`:'');
+const trouve=(h,t)=>[h.name,h.payer,h.address,h.phone].join(' ').toLowerCase().includes(t.toLowerCase());
+let hlim=60,hq='';const list=()=>{if(q!==hq){hlim=60;hq=q}const l=houses().filter(h=>trouve(h,q));return l.slice(0,hlim).map(houseRow).join('')+(l.length>hlim?`<button class="btn b" data-hmore="1">Voir plus (${l.length-hlim} restantes)</button>`:'')};
+
+// ===== Paiements : encaisser et relancer =====
+let ptab=0,dq='',dlim=60;
+const relance=h=>`Bonjour ${h.payer||h.name},\n\nSauf erreur de notre part, l’abonnement au réseau canal du domicile « ${h.name} »${h.address?' ('+h.address+')':''} présente un solde impayé de ${FR(due(h))}, soit environ ${Math.ceil(due(h)/h.fee)} mois.\n\nNous vous prions de bien vouloir procéder à son règlement dans les meilleurs délais, en espèces, par Wave ou par Orange Money. Si ce paiement a déjà été effectué, merci de nous communiquer sa référence.\n\nNous vous remercions de votre confiance.\n\nCordialement,\n${S.org_name||'CITÉ PORT – Réseau canal'}${S.phone?'\nTél : '+S.phone:''}`;
+const dueRow=h=>row(h.name,`Payeur : ${esc(h.payer||h.name)} · ${esc(h.address)}<br>${late(h)}`,btn('pay',h.id,'Encaisser')+(h.phone?link(esc(wa(h.phone,relance(h))),'Relancer (WhatsApp)')+link(`sms:${esc(String(h.phone).replace(/[^\d+]/g,''))}?body=${encodeURIComponent(relance(h))}`,'SMS')+link('tel:'+esc(h.phone),'Appeler'):''));
+function dlist(){const l=houses().filter(h=>due(h)&&trouve(h,dq));return `<small>${l.length} maison(s) · reste à recouvrer ${F(l.reduce((t,h)=>t+due(h),0))}</small>`+(l.slice(0,dlim).map(dueRow).join('')||'<p>Aucun impayé.</p>')+(l.length>dlim?'<button class="btn b" data-dmore="1">Voir plus</button>':'')}
+async function supprimerMaison(id){
+ const h=H.find(x=>x.id==id);
+ if(String(id).startsWith('hl-'))return toast('Synchronisez d’abord cette maison.');
+ if(!navigator.onLine)return toast('Connexion requise pour supprimer.');
+ if(!confirm(`Supprimer la maison « ${h.name} » ?${due(h)?'\nAttention : elle doit encore '+F(due(h))+'.':''}\nL’historique des paiements est conservé.`))return;
+ const {data,error}=await db.from('canal_houses').update({active:false,deleted_at:new Date().toISOString()}).eq('id',id).select();
+ if(error||!data.length)return toast(error?error.message:'Suppression non autorisée.');
+ await load();toast('Maison supprimée');
+}
 function report(){
  const m=thisMonth(),line=(t,l)=>row(t,l.length+' paiement(s)',`<em>${F(sum(l))}</em>`);
  return card('Rapport du mois',['Espèces','Wave','Orange Money'].map(x=>line(x,m.filter(p=>p.method==x))).join('')+line('Total',m))+(admin()?card('Par recouvreur',U.map(u=>line(u.name,m.filter(p=>p.agent_id==u.id))).join(''))+'<button class="btn b" data-csv="1">Exporter les paiements (Excel/CSV)</button>'+cfg()+logCard():'')+card('Mon compte',`<p>${esc(me.name)}</p><input id="np" type="password" placeholder="Nouveau mot de passe (8 caractères)" autocomplete="new-password"><button class="btn b" data-pwd="1">Changer le mot de passe</button>`)+'<button class="btn b" data-out="1">Se déconnecter</button>';
@@ -100,7 +117,7 @@ function view(){
  const act=H.filter(h=>h.active);
  if(tab==5)return msgs();
  if(tab==4)return report();
- if(tab==1)return `<input id="search" placeholder="Rechercher : nom, adresse, téléphone" value="${esc(q)}">`+'<div class="chips">'+['Toutes','Impayées','À jour'].map((t,k)=>`<button class="mini ${k==flt?'on':''}" data-flt="${k}">${t}</button>`).join('')+'</div>'+card('Maisons',`<div id="list">${list()}</div>`)+(admin()?'<button class="btn b" data-act="house">Ajouter une maison</button>':'');
+ if(tab==1)return `<input id="search" placeholder="Rechercher : maison, payeur, adresse, téléphone" value="${esc(q)}">`+(admin()?'<button class="btn b" data-act="house">Ajouter une maison</button>':'')+card('Maisons et payeurs',`<div id="list">${list()}</div>`);
  if(tab==2)return pays();
  if(tab==3)return card('Recouvreurs',U.filter(u=>u.id!=me.id).map(u=>row(u.name+(u.active?'':' (bloqué)'),esc(u.zone)+'<br>'+stat(u.id),btn('fiche',u.id,'Fiche')+(held(u.id).length?btn('remit',u.id,'Valider le versement'):'')+btn('user',u.id,'Modifier'))).join(''))+'<button class="btn b" data-act="newagent">➕ Ajouter un recouvreur</button>';
  const rest=act.reduce((t,h)=>t+due(h),0);
@@ -112,12 +129,12 @@ function render(){
 }
 function open(a,id){
  const h=H.find(x=>x.id==id),u=U.find(x=>x.id==id);cur={a,id};let c,ok=true;
- if(a=='pay')c=`<h2>Encaisser ${esc(h.name)}</h2><input id="v" type="number" inputmode="numeric" value="${due(h)}" aria-label="Montant"><select id="m"><option>Espèces</option><option>Wave</option><option>Orange Money</option></select><input id="rf" placeholder="Référence de transaction (Wave, Orange Money…) — facultatif" maxlength="60"><input id="mo" placeholder="Motif du paiement" value="Abonnement canal" maxlength="80"><small>Reste dû : ${F(due(h))}. Un reçu numéroté est généré automatiquement.</small>`;
- else if(a=='house')c=`<h2>Maison</h2><input id="n" placeholder="Famille" value="${esc(h?.name)}"><input id="ad" placeholder="Adresse" value="${esc(h?.address)}"><input id="tel" type="tel" placeholder="Téléphone" value="${esc(h?.phone)}"><input id="v" type="number" inputmode="numeric" placeholder="Abonnement mensuel" value="${h?.fee||5000}"><select id="g"><option value="">Non attribuée</option>${agents().map(x=>`<option value="${x.id}" ${x.id==h?.agent_id?'selected':''}>${esc(x.name)}</option>`).join('')}</select><select id="s"><option value="1">Abonnement actif</option><option value="" ${h&&!h.active?'selected':''}>Résilié</option></select>`;
+ if(a=='pay')c=`<h2>Encaisser ${esc(h.name)}</h2><input id="v" type="number" inputmode="numeric" value="${due(h)}" aria-label="Montant"><label for="m">Mode de paiement</label><select id="m"><option>Espèces</option><option>Wave</option><option>Orange Money</option></select><input id="rf" placeholder="Référence de transaction (Wave, Orange Money…) — facultatif" maxlength="60"><input id="mo" placeholder="Motif du paiement" value="Abonnement canal" maxlength="80"><small>Reste dû : ${F(due(h))}. Un reçu numéroté est généré automatiquement.</small>`;
+ else if(a=='house')c=`<h2>Maison et payeur</h2><input id="n" placeholder="Maison / famille" value="${esc(h?.name)}"><input id="ad" placeholder="Adresse" value="${esc(h?.address)}"><input id="py" placeholder="Nom complet du payeur" maxlength="80" value="${esc(h?.payer)}"><input id="tel" type="tel" placeholder="Téléphone du payeur" value="${esc(h?.phone)}"><input id="v" type="number" inputmode="numeric" placeholder="Abonnement mensuel" value="${h?.fee||5000}"><select id="g"><option value="">Non attribuée</option>${agents().map(x=>`<option value="${x.id}" ${x.id==h?.agent_id?'selected':''}>${esc(x.name)}</option>`).join('')}</select><select id="s"><option value="1">Abonnement actif</option><option value="" ${h&&!h.active?'selected':''}>Résilié</option></select>`;
  else if(a=='user')c=`<h2>Recouvreur</h2><input id="n" value="${esc(u.name)}"><input id="ad" placeholder="Zone" value="${esc(u.zone)}"><select id="s"><option value="1">Actif</option><option value="" ${u.active?'':'selected'}>Bloqué</option></select>`;
  else if(a=='newagent')c=`<h2>Nouveau recouvreur</h2><input id="n" placeholder="Nom complet" maxlength="80"><input id="ad" placeholder="Zone" maxlength="80"><input id="nem" type="email" placeholder="E-mail de connexion" autocomplete="off"><input id="npw" type="text" placeholder="Mot de passe (8 caractères minimum)" autocomplete="off">${me.role=='SUPER_ADMIN'?'<select id="rl"><option value="AGENT">Agent de terrain</option><option value="ADMIN">Administrateur</option></select>':''}<small>Communiquez ensuite l’e-mail et le mot de passe au recouvreur. 3 comptes actifs maximum (administrateur et agents).</small>`;
  else if(a=='receipt'){ok=false;const p=P.find(x=>x.id==id),m=H.find(x=>x.id==p.house_id)||{};c=`<h2>Reçu ${esc(p.receipt_no||'')}</h2><div id="rimg"><p>Génération du reçu…</p></div><button class="btn" data-tk="${id}">🖨️ Imprimer le ticket</button><button class="btn" data-wa="${id}">Partager sur WhatsApp</button><button class="btn b" data-pdf="${id}">Télécharger le PDF</button><button class="btn b" data-png="${id}">Télécharger l’image</button><p>${link(wa(m.phone,waMsg(p,m)),'Ouvrir la conversation WhatsApp du client')}</p>`;setTimeout(()=>showReceipt(p),0)}
- else if(a=='fiche'){ok=false;c=`<h2>${esc(u.name)}</h2><p>${stat(id)}</p>`+H.filter(x=>x.agent_id==id).map(x=>row(x.name,due(x)?'Reste '+F(due(x)):'À jour')).join('')}
+ else if(a=='fiche'){ok=false;c=`<h2>${esc(u.name)}</h2><p>${stat(id)}</p>`+houses().filter(x=>x.agent_id==id).map(x=>row(x.name,due(x)?'Reste '+F(due(x)):'À jour')).join('')}
  else if(a=='remit'){cur.ids=held(id).map(p=>p.id);c=`<h2>Avez-vous reçu ${F(sum(held(id)))} de ${esc(u.name)} ?</h2>`}
  else c='<h2>Annuler ce paiement ?</h2><p>L’annulation est définitive et enregistrée dans le journal.</p><input id="rs" placeholder="Motif d’annulation (obligatoire)" maxlength="200">';
  document.body.append($('toast'));$('dlg').innerHTML=c+(ok?'<button class="btn" data-ok="1">Confirmer</button>':'')+'<button class="btn b" data-close="1">Retour</button>';$('dlg').showModal();
@@ -188,13 +205,16 @@ function dash(){
 }
 
 // ===== Historique des recouvrements =====
-const pFilter=()=>{const f=pf,qq=f.q.toLowerCase();return P.filter(p=>{const h=H.find(x=>x.id==p.house_id)||{};return(!qq||[h.name,h.phone,p.receipt_no,p.reference].join(' ').toLowerCase().includes(qq))&&(!f.ag||p.agent_id==f.ag)&&(!f.st||(f.st=='ok'?!p.cancelled_at:!!p.cancelled_at))&&(!f.from||p.paid_at.slice(0,10)>=f.from)&&(!f.to||p.paid_at.slice(0,10)<=f.to)})};
+const pFilter=()=>{const f=pf,qq=f.q.toLowerCase();return P.filter(p=>{const h=H.find(x=>x.id==p.house_id)||{};return(!qq||[h.name,h.phone,p.receipt_no,p.reference].join(' ').toLowerCase().includes(qq))&&(!f.ag||p.agent_id==f.ag)&&(!f.md||p.method==f.md)&&(!f.st||(f.st=='ok'?!p.cancelled_at:!!p.cancelled_at))&&(!f.from||p.paid_at.slice(0,10)>=f.from)&&(!f.to||p.paid_at.slice(0,10)<=f.to)})};
 const payRow=p=>`<div class="${p.cancelled_at?'off':''}">`+row(H.find(h=>h.id==p.house_id)?.name||'Maison réattribuée',`${new Date(p.paid_at).toLocaleString('fr-FR')} · ${esc(p.method)} · ${esc(who(p.agent_id))}<br>${esc(p.receipt_no||'')}${p.reference?' · Réf. '+esc(p.reference):''}${p.cancelled_at?' · Annulé : '+esc(p.cancel_reason||''):p.remitted_at?' · Versé':''}`,`<em>${F(p.amount)}</em>`+btn('receipt',p.id,'Reçu')+(admin()&&!p.cancelled_at&&!p.remitted_at?btn('cancel',p.id,'Annuler'):''))+'</div>';
 function plist(){const l=pFilter(),ok=l.filter(p=>!p.cancelled_at);return `<small>${l.length} opération(s) · ${ok.length} valide(s) · total ${F(sum(ok))}</small>`+l.slice(0,plim).map(payRow).join('')+(l.length>plim?'<button class="btn b" data-more="1">Voir plus</button>':'')}
 function pays(){
  const ids=U.map(u=>u.id);
- return card('Historique des recouvrements',`<input id="pq" placeholder="Rechercher : client, téléphone, n° de reçu, référence" value="${esc(pf.q)}">`
+ const onglets='<div class="chips">'+['Encaisser / Relancer','Historique'].map((t,k)=>`<button class="mini ${k==ptab?'on':''}" data-ptab="${k}">${t}</button>`).join('')+'</div>';
+ if(!ptab)return onglets+card('À encaisser',`<input id="dq" placeholder="Rechercher : maison, payeur, téléphone" value="${esc(dq)}"><div id="dlist">${dlist()}</div>`);
+ return onglets+card('Historique des recouvrements',`<input id="pq" placeholder="Rechercher : client, téléphone, n° de reçu, référence" value="${esc(pf.q)}">`
   +(admin()?`<select id="pag"><option value="">Tous les recouvreurs</option>${ids.map(i=>`<option value="${i}" ${pf.ag==i?'selected':''}>${esc(who(i))}</option>`).join('')}</select>`:'')
+  +`<select id="pmd" aria-label="Mode de paiement"><option value="">Tous les modes de paiement</option>${['Espèces','Wave','Orange Money'].map(m=>`<option ${pf.md==m?'selected':''}>${m}</option>`).join('')}</select>`
   +`<select id="pst"><option value="">Tous les statuts</option><option value="ok" ${pf.st=='ok'?'selected':''}>Valides</option><option value="ko" ${pf.st=='ko'?'selected':''}>Annulés</option></select>`
   +`<div style="display:flex;gap:8px"><input id="pfr" type="date" aria-label="Du" value="${pf.from}"><input id="pto" type="date" aria-label="Au" value="${pf.to}"></div><div id="plist">${plist()}</div>`);
 }
@@ -312,7 +332,10 @@ document.addEventListener('click',async e=>{
  else if(d.csv)csv();
  else if(d.out){await db.auth.signOut();try{await db.removeAllChannels()}catch(_){}chn=null;tab=0;flt=0;q='';U=[];H=[];P=[];D=[];M=[];DIR=[];S={};L=[];chat=null;draft='';rc={};dueC=null;document.title='CITÉ PORT – Réseau canal';login()}
  else if(d.reload)load();
- else if(d.tab){if(+d.tab==5&&tab==5)chat=null;tab=+d.tab;render();scrollTo(0,0)}
+ else if(d.tab){if(+d.tab==5&&tab==5)chat=null;tab=+d.tab;render();scrollTo(0,0);if(navigator.onLine)refresh()}
+ else if(d.ptab){ptab=+d.ptab;render()}
+ else if(d.dmore){dlim+=60;$('dlist').innerHTML=dlist()}
+ else if(d.delh)supprimerMaison(d.delh)
  else if(d.chat){chat=d.chat;draft='';render();scrollTo(0,0)}
  else if(d.back){chat=null;render()}
  else if(d.send)send(b);
@@ -337,8 +360,9 @@ function csv(){
 }
 document.addEventListener('input',e=>{const i=e.target.id;
  if(i=='search'){q=e.target.value;$('list').innerHTML=list()}
+ else if(i=='dq'){dq=e.target.value;dlim=60;$('dlist').innerHTML=dlist()}
  else if(i=='msg'){draft=e.target.value;e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,120)+'px'}
- else if(['pq','pag','pst','pfr','pto'].includes(i)){pf={q:$('pq').value,ag:$('pag')?.value||'',st:$('pst').value,from:$('pfr').value,to:$('pto').value};plim=100;$('plist').innerHTML=plist()}
+ else if(['pq','pag','pmd','pst','pfr','pto'].includes(i)){pf={q:$('pq').value,ag:$('pag')?.value||'',md:$('pmd').value,st:$('pst').value,from:$('pfr').value,to:$('pto').value};plim=100;$('plist').innerHTML=plist()}
 });
 document.addEventListener('keydown',e=>{if(e.target.id=='msg'&&e.key=='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();send()}});
 if(!SUPABASE_URL||!SUPABASE_ANON_KEY)$('main').innerHTML=card('Configuration à terminer','<p>Renseignez l’adresse et la clé Supabase en haut du script.</p>');
@@ -454,106 +478,5 @@ save=async function(){
   };
 })();
 </script>
-<script src="canal-offline.js"></script>
-
-<!-- ===== Compte connecté + changement de compte (super admin) ===== -->
-<style>
-.acct{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border-radius:12px;padding:8px 12px;margin-bottom:10px;font-size:13px}
-.acct>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
-.acct select{margin:4px 0 0;padding:8px;font-size:14px}
-.rl{flex:none;color:#fff;border-radius:99px;padding:2px 10px;font-weight:700;font-size:12px;letter-spacing:.3px}
-.rl-SUPER_ADMIN{background:var(--violet)}.rl-ADMIN{background:var(--blue)}.rl-AGENT{background:var(--green)}
-</style>
-<script>
-(()=>{
-  if(typeof render!=='function'||typeof db==='undefined'||!db)return;
-  const ROLES={SUPER_ADMIN:'SUPER ADMIN',ADMIN:'ADMIN',AGENT:'AGENT'},KEY='cp_comptes_v1';
-  let email='';
-  // Comptes mémorisés sur CET appareil (ajoutés par le super admin uniquement)
-  const lire=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(_){return[]}};
-  const ecrire=l=>{try{localStorage.setItem(KEY,JSON.stringify(l))}catch(_){}};
-  const sauver=c=>{const l=lire(),i=l.findIndex(x=>x.email==c.email);if(i>=0)l[i]={...l[i],...c};else l.push(c);ecrire(l)};
-  const bloc=()=>`Compte : <b>${esc(email||'…')}</b>`;
-  const badge=()=>`<span class="rl rl-${me.role}">${ROLES[me.role]||esc(me.role)}</span>`;
-
-  async function memoriserCourant(){
-    const {data:{session}}=await db.auth.getSession();
-    if(!session||!me)return;
-    sauver({email:session.user.email,name:me.name,role:me.role,access_token:session.access_token,refresh_token:session.refresh_token});
-  }
-
-  function peindre(){
-    if(!me||!db)return;
-    let el=$('acct');
-    if(!el){el=document.createElement('div');el.id='acct';el.className='acct';$('main').insertAdjacentElement('beforebegin',el)}
-    const l=lire(),dans=l.some(x=>x.email==email),sa=me.role=='SUPER_ADMIN',multi=sa||(dans&&l.length>=2);
-    if(multi&&$('acctsel')&&document.activeElement===$('acctsel'))return;
-    if(multi){
-      const opts=(dans?'':`<option value="${esc(email)}" selected>${esc(email||'…')} · ${ROLES[me.role]||esc(me.role)}</option>`)
-        +l.map(c=>`<option value="${esc(c.email)}" ${c.email==email?'selected':''}>${esc(c.email)} · ${ROLES[c.role]||esc(c.role)}</option>`).join('')
-        +(sa?'<option value="__add">➕ Ajouter un compte…</option>':'');
-      el.innerHTML=`<span>Compte :<select id="acctsel" aria-label="Changer de compte">${opts}</select></span>${badge()}`;
-    }else el.innerHTML=`<span>${bloc()}</span>${badge()}`;
-    const np=$('np');
-    if(np&&np.previousElementSibling&&!$('acct2'))np.previousElementSibling.insertAdjacentHTML('afterend',`<p id="acct2" style="margin:4px 0 10px">${bloc()} ${badge()}</p>`);
-  }
-  async function lireEmail(){
-    try{const {data:{session}}=await db.auth.getSession();email=session?.user?.email||''}catch(_){}
-    peindre();
-  }
-
-  async function basculer(cible){
-    const c=lire().find(x=>x.email==cible);if(!c)return;
-    await memoriserCourant();
-    toast('Changement de compte…');
-    const {error}=await db.auth.setSession({access_token:c.access_token,refresh_token:c.refresh_token});
-    if(error){ecrire(lire().filter(x=>x.email!=cible));peindre();return toast('Session expirée : ajoutez de nouveau ce compte.')}
-    try{await db.removeAllChannels()}catch(_){}
-    chn=null;tab=0;flt=0;q='';U=[];H=[];P=[];D=[];M=[];DIR=[];S={};L=[];chat=null;draft='';rc={};dueC=null;me=null;email=cible;
-    $('acct')?.remove();
-    await load();
-  }
-
-  function formAjout(){
-    $('dlg').innerHTML='<h2>Ajouter un compte</h2><input id="aem" type="email" placeholder="E-mail du compte" autocomplete="off"><input id="apw" type="password" placeholder="Mot de passe" autocomplete="off"><small>Le compte est mémorisé sur cet appareil pour basculer sans retaper le mot de passe. Il est effacé à la déconnexion.</small><button class="btn" data-addacc="1">Ajouter</button><button class="btn b" data-close="1">Retour</button>';
-    $('dlg').showModal();
-  }
-  async function ajouter(b){
-    const em=$('aem').value.trim().toLowerCase(),pw=$('apw').value;
-    if(!em||!pw)return toast('Saisissez l’e-mail et le mot de passe.');
-    b.disabled=true;
-    try{
-      const tmp=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
-      const {data,error}=await tmp.auth.signInWithPassword({email:em,password:pw});
-      if(error)throw new Error('E-mail ou mot de passe incorrect.');
-      const s=data.session,{data:p}=await tmp.from('canal_users').select('name,role,active').eq('id',s.user.id).maybeSingle();
-      if(!p||!p.active)throw new Error('Compte introuvable ou bloqué.');
-      await memoriserCourant();
-      sauver({email:s.user.email,name:p.name,role:p.role,access_token:s.access_token,refresh_token:s.refresh_token});
-      $('dlg').close();peindre();toast('Compte ajouté.');
-    }catch(e){toast(e.message||'Échec de l’ajout.')}
-    b.disabled=false;
-  }
-
-  document.addEventListener('change',e=>{
-    if(e.target.id!='acctsel')return;
-    const v=e.target.value;
-    if(v=='__add'){e.target.value=email;formAjout()}else if(v!=email)basculer(v);
-  });
-  document.addEventListener('click',e=>{
-    const b=e.target.closest('button');if(!b)return;
-    if(b.dataset.addacc)ajouter(b);
-    else if(b.dataset.out)ecrire([]);   // déconnexion : on oublie tous les comptes mémorisés
-  });
-
-  const renderPrec=render;
-  render=function(){renderPrec();peindre();if(!email)lireEmail()};
-
-  db.auth.onAuthStateChange((ev,s)=>{
-    email=s?.user?.email||'';
-    if(!s){$('acct')?.remove();return}
-    if(lire().some(x=>x.email==email))sauver({email,access_token:s.access_token,refresh_token:s.refresh_token});
-  });
-})();
-</script>
+<script src="canal-hl.js"></script>
 </body></html>
