@@ -186,10 +186,12 @@ function peindre(){
   if(!el){el=document.createElement('div');el.id='acct';el.className='acct';$('main').insertAdjacentElement('beforebegin',el)}
   const email=courriel(),sa=me.role=='SUPER_ADMIN';
   if(sa&&!lire().some(x=>x.email==email))soft(memoriser).then(()=>{if(lire().some(x=>x.email==email))peindre()});
-  const l=lire(),multi=sa||(l.length>=2&&l.some(x=>x.email==email));
+  // Hors super admin : aucune liste, et la session mémorisée du super admin est effacée
+  if(!sa&&lire().some(x=>x.role=='SUPER_ADMIN'&&x.refresh_token))ecrire(lire().map(x=>x.role=='SUPER_ADMIN'?{email:x.email,name:x.name,role:x.role}:x));
+  const l=lire(),multi=sa;
   if(multi&&$('acctsel')&&document.activeElement===$('acctsel'))return;
   const badge=`<span class="rl rl-${me.role}">${ROLES[me.role]||esc(me.role)}</span>`;
-  el.innerHTML=multi?`<span>Compte :<select id="acctsel" aria-label="Changer de compte">${l.map(c=>`<option value="${esc(c.email)}" ${c.email==email?'selected':''}>${esc(c.email)} · ${ROLES[c.role]||''}</option>`).join('')}${sa?'<option value="__add">➕ Ajouter un compte…</option>':''}</select></span>${badge}`:`<span>Compte : <b>${esc(email)}</b></span>${badge}`;
+  el.innerHTML=multi?`<span>Compte :<select id="acctsel" aria-label="Changer de compte">${l.map(c=>`<option value="${esc(c.email)}" ${c.email==email?'selected':''}>${esc(c.email)} · ${ROLES[c.role]||''}</option>`).join('')}<option value="__add">➕ Ajouter un compte…</option></select></span>${badge}`:`<span>Compte : <b>${esc(email)}</b></span>${badge}`;
 }
 async function basculer(c){
   await soft(memoriser);
