@@ -24,8 +24,8 @@ function montrer(){
     if(op.type=='house'){
       const i=H.findIndex(h=>String(h.id)==String(op.hid));
       if(i>=0)H[i]={...H[i],...op.o};else H.push({...op.o,id:op.key});
-    }else if(!P.some(p=>p.reference==op.ref)){
-      P.unshift({id:op.key,house_id:op.hid,agent_id:op.uid,amount:op.amount,method:op.method,motif:op.motif,reference:op.ref,paid_at:op.at,receipt_no:'EN ATTENTE'});
+    }else if(!P.some(p=>p.client_id==op.client)){
+      P.unshift({id:op.key,house_id:op.hid,agent_id:op.uid,amount:op.amount,method:op.method,motif:op.motif,client_id:op.client,reference:op.ref,paid_at:op.at,receipt_no:'EN ATTENTE'});
     }
   }
   H.sort((a,b)=>a.name.localeCompare(b.name));
@@ -46,8 +46,7 @@ async function synchroniser(){
   if(!session&&!uid()){B=null;$('nav').hidden=true;$('acct')?.remove();$('hl')?.remove();return login()}
   if(!session||session.user.id!=qui)return;
   const bill=await db.rpc('canal_bill');if(bill.error)throw bill.error;
-  const dus=async()=>{const r=await db.rpc('canal_dues_totals');return !r.error&&Array.isArray(r.data)?r.data:all('canal_dues')};
-  const [u,h,p,d,s,dir]=await Promise.all([all('canal_users'),all('canal_houses'),all('canal_payments'),dus(),
+  const [u,h,p,d,s,dir]=await Promise.all([all('canal_users'),all('canal_houses'),all('canal_payments'),all('canal_dues'),
     soft(async()=>{const r=await db.from('canal_settings').select('*').eq('id',1).maybeSingle();if(r.error)throw r.error;return r.data}),
     soft(async()=>{const r=await db.rpc('canal_directory');if(r.error)throw r.error;return r.data})]);
   if(qui!=owner)return;
@@ -84,12 +83,8 @@ refresh=async()=>{try{await synchroniser()}catch(_){}};
 // ---------- Envoi des opérations en attente ----------
 async function traiter(op){
   if(op.type=='pay'){
-    const deja=await db.from('canal_payments').select('id').eq('reference',op.ref).limit(1);
-    if(deja.error)throw deja.error;
-    if(deja.data.length)return;
-    let motif=op.motif;
-    if(Date.now()-Date.parse(op.at)>3e5)motif=(motif||'Abonnement canal').slice(0,50)+' · saisi le '+new Date(op.at).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-    const r=await db.rpc('canal_pay',{p_house:op.hid,p_amount:op.amount,p_method:op.method,p_ref:op.ref,p_motif:motif||null});
+    // Le serveur reconnaît p_client : un renvoi ne crée jamais de doublon
+    const r=await db.rpc('canal_pay',{p_house:op.hid,p_amount:op.amount,p_method:op.method,p_ref:op.ref||null,p_motif:op.motif||null,p_client:op.client,p_paid_at:op.horsLigne||Date.now()-Date.parse(op.at)>6e4?op.at:null});
     if(r.error)throw r.error;
   }else{
     if(!op.hid){
@@ -129,7 +124,7 @@ async function ajouterOp(op){
   if(reste){toast(reste.erreur?'Refusé : '+reste.erreur:'Réseau faible : opération en attente.');montrer();render();return}
   await soft(synchroniser);
   toast('Enregistré');
-  if(op.type=='pay'){const p=P.find(x=>x.reference==op.ref);if(p)open('receipt',p.id)}
+  if(op.type=='pay'){const p=P.find(x=>x.client_id==op.client);if(p)open('receipt',p.id)}
 }
 
 const enAttente=id=>String(id).startsWith('hl-');
@@ -146,8 +141,7 @@ save=async function(){
     const h=H.find(x=>x.id==id),amount=Number(v('v'));
     if(!(amount>0))return toast('Saisissez un montant valide.');
     if(amount>due(h))return toast('Le montant dépasse le reste dû ('+F(due(h))+').');
-    const n=neuf(),code=n.key.toUpperCase();
-    return ajouterOp({...n,type:'pay',hid:id,amount,method:v('m'),motif:v('mo'),ref:(v('rf').slice(0,40)+' '+code).trim()});
+    return ajouterOp({...neuf(),client:crypto.randomUUID(),horsLigne:!navigator.onLine,type:'pay',hid:id,amount,method:v('m'),motif:v('mo'),ref:v('rf')});
   }
   if(a=='house'){
     const o={name:v('n'),address:v('ad'),payer:v('py'),phone:v('tel'),fee:Number(v('v')),agent_id:v('g')||null,active:!!v('s')};
