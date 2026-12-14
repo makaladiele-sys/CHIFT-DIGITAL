@@ -43,6 +43,7 @@ function appliquer(s){
 async function synchroniser(){
   const qui=owner;
   const {data:{session}}=await db.auth.getSession();
+  if(!session&&!uid()){B=null;$('nav').hidden=true;$('acct')?.remove();$('hl')?.remove();return login()}
   if(!session||session.user.id!=qui)return;
   const bill=await db.rpc('canal_bill');if(bill.error)throw bill.error;
   const dus=async()=>{const r=await db.rpc('canal_dues_totals');return !r.error&&Array.isArray(r.data)?r.data:all('canal_dues')};
