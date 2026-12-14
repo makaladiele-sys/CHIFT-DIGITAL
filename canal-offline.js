@@ -1,375 +1,267 @@
-/* CITÉ PORT – Réseau canal
-   Couche complémentaire : mode hors connexion + synchronisation, « Non attribuée », suppression sécurisée des comptes.
-   À charger APRÈS le script principal et le correctif existant, juste avant </body>. Ne pas utiliser "use strict". */
-(function () {
-  /* ---------- État ---------- */
-  let BASE = null, OPS = [], pendingN = 0, offlineData = false, syncing = false, loading = false, renders = 0, lastSnap = 0, lastRef = 0, hch = null;
-  const NEEDS_NET = 'Cette action nécessite une connexion Internet.';
+// CITÉ PORT – démarrage rapide, hors connexion et comptes mémorisés (remplace canal-offline.js)
+(()=>{
+if(typeof db==='undefined'||!db)return;
 
-  /* ---------- Utilitaires ---------- */
-  const uuid = () => crypto.randomUUID ? crypto.randomUUID() :
-    'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
-      const r = crypto.getRandomValues(new Uint8Array(1))[0] & 15;
-      return (c == 'x' ? r : (r & 3 | 8)).toString(16);
-    });
-  const isAuth = e => /JWT|PGRST30[12]|not authenticated/i.test((e && e.code || '') + ' ' + (e && e.message || ''));
-  const isNet = e => !navigator.onLine || /failed to fetch|networkerror|network request failed|load failed|timeout|abort/i.test(String(e && e.message || e || ''));
-  const hasToken = () => { try { return Object.keys(localStorage).some(k => /^sb-.*-auth-token$/.test(k)); } catch (_) { return false; } };
-  const idle = () => !$('dlg').open && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement && document.activeElement.tagName) || '');
-  const live = o => o.status != 'rejected';
+// ---------- Stockage local (IndexedDB) ----------
+let base;
+const ouvrir=()=>base||(base=new Promise((ok,ko)=>{const r=indexedDB.open('cp_canal_hl',1);
+  r.onupgradeneeded=()=>{r.result.createObjectStore('snap');r.result.createObjectStore('file',{keyPath:'key'})};
+  r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}));
+const tx=async(store,mode,fn)=>{const d=await ouvrir();return new Promise((ok,ko)=>{const t=d.transaction(store,mode),r=fn(t.objectStore(store));
+  t.oncomplete=()=>ok(r?.result);t.onerror=t.onabort=()=>ko(t.error)})};
 
-  /* ---------- IndexedDB : instantané des données + file d'attente ---------- */
-  const idb = () => idb.p || (idb.p = new Promise((ok, ko) => {
-    const r = indexedDB.open('canal-offline', 1);
-    r.onupgradeneeded = () => { r.result.createObjectStore('kv'); r.result.createObjectStore('q', { keyPath: 'key' }); };
-    r.onsuccess = () => ok(r.result);
-    r.onerror = () => ko(r.error);
-  }));
-  const tx = async (s, m, f) => {
-    const d = await idb();
-    return new Promise((ok, ko) => {
-      const t = d.transaction(s, m), r = f(t.objectStore(s));
-      t.oncomplete = () => ok(r && r.result);
-      t.onerror = t.onabort = () => ko(t.error);
-    });
+const AUTH='sb-'+new URL(SUPABASE_URL).hostname.split('.')[0]+'-auth-token';
+const uid=()=>{try{return JSON.parse(localStorage.getItem(AUTH)).user.id}catch(_){return null}};
+const reseau=e=>!navigator.onLine||/fetch|network|load failed|timeout|abort|jwt/i.test(e?.message||'');
+
+let B=null,Q=[],owner=null,enCours=null;
+
+// ---------- Affichage = dernières données serveur + opérations en attente ----------
+function montrer(){
+  if(!B)return;
+  H=B.H.map(h=>({...h}));P=[...B.P];D=B.D;dueC=null;rc={};
+  for(const op of Q.filter(o=>o.uid==owner&&!o.erreur)){
+    if(op.type=='house'){
+      const i=H.findIndex(h=>String(h.id)==String(op.hid));
+      if(i>=0)H[i]={...H[i],...op.o};else H.push({...op.o,id:op.key});
+    }else if(!P.some(p=>p.reference==op.ref)){
+      P.unshift({id:op.key,house_id:op.hid,agent_id:op.uid,amount:op.amount,method:op.method,motif:op.motif,reference:op.ref,paid_at:op.at,receipt_no:'EN ATTENTE'});
+    }
+  }
+  H.sort((a,b)=>a.name.localeCompare(b.name));
+}
+const libre=()=>!$('dlg').open&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'');
+function redessiner(){if(!me||!me.active)return;if(tab==5&&chat)renderThread();else if(libre())render();else bandeau()}
+
+function appliquer(s){
+  B=s;U=[...s.U];S=s.S;DIR=s.DIR;L=s.L||[];M=s.M||[];msgOK=!!DIR.length;
+  DIR.forEach(d=>{if(!U.find(u=>u.id==d.id))U.push({...d,active:true})});
+  me=U.find(u=>u.id==owner);montrer();
+}
+
+// ---------- Lecture du serveur ----------
+async function synchroniser(){
+  const qui=owner;
+  const {data:{session}}=await db.auth.getSession();
+  if(!session||session.user.id!=qui)return;
+  const bill=await db.rpc('canal_bill');if(bill.error)throw bill.error;
+  const dus=async()=>{const r=await db.rpc('canal_dues_totals');return !r.error&&Array.isArray(r.data)?r.data:all('canal_dues')};
+  const [u,h,p,d,s,dir]=await Promise.all([all('canal_users'),all('canal_houses'),all('canal_payments'),dus(),
+    soft(async()=>{const r=await db.from('canal_settings').select('*').eq('id',1).maybeSingle();if(r.error)throw r.error;return r.data}),
+    soft(async()=>{const r=await db.rpc('canal_directory');if(r.error)throw r.error;return r.data})]);
+  if(qui!=owner)return;
+  p.sort((a,b)=>b.paid_at.localeCompare(a.paid_at));
+  const snap={U:u,H:h,P:p,D:d,S:s||B?.S||{},DIR:dir||B?.DIR||[],M:B?.M||[],L:B?.L||[]};
+  appliquer(snap);
+  if(!me||!me.active){await tx('snap','readwrite',o=>o.delete(qui));$('nav').hidden=true;$('main').innerHTML=card('Compte bloqué','<p>Demandez à l’administrateur d’activer votre compte.</p><button class="btn b" data-out="1">Se déconnecter</button>');return}
+  listen();redessiner();
+  const [m,l]=await Promise.all([msgOK?soft(()=>all('canal_messages')):null,admin()?logs():null]);
+  if(qui!=owner)return;
+  if(m)M=snap.M=m;if(l)L=snap.L=l;
+  await tx('snap','readwrite',o=>o.put(snap,qui));
+  redessiner();
+}
+
+load=async function(){
+  owner=uid();
+  if(!owner)return login();
+  try{
+    Q=await tx('file','readonly',o=>o.getAll());
+    const s=await tx('snap','readonly',o=>o.get(owner));
+    if(s){appliquer(s);if(me?.active)render()}
+    else{B=null;$('main').innerHTML=card('Chargement',navigator.onLine?'<p>Première synchronisation…</p>':'<p>Connectez-vous à Internet une première fois sur cet appareil.</p>')}
+    if(!navigator.onLine)return;
+    await envoyer();
+    await synchroniser();
+  }catch(e){
+    if(B)return toast('Connexion faible : données enregistrées affichées.');
+    $('nav').hidden=true;$('main').innerHTML=card('Chargement impossible',`<p>${esc(e.message)}</p><button class="btn b" data-reload="1">Réessayer</button>`);
+  }
+};
+refresh=async()=>{try{await synchroniser()}catch(_){}};
+
+// ---------- Envoi des opérations en attente ----------
+async function traiter(op){
+  if(op.type=='pay'){
+    const deja=await db.from('canal_payments').select('id').eq('reference',op.ref).limit(1);
+    if(deja.error)throw deja.error;
+    if(deja.data.length)return;
+    let motif=op.motif;
+    if(Date.now()-Date.parse(op.at)>3e5)motif=(motif||'Abonnement canal').slice(0,50)+' · saisi le '+new Date(op.at).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+    const r=await db.rpc('canal_pay',{p_house:op.hid,p_amount:op.amount,p_method:op.method,p_ref:op.ref,p_motif:motif||null});
+    if(r.error)throw r.error;
+  }else{
+    if(!op.hid){
+      const deja=await db.from('canal_houses').select('id').match({name:op.o.name,address:op.o.address,phone:op.o.phone}).limit(1);
+      if(deja.error)throw deja.error;
+      if(deja.data.length)return;
+    }
+    const r=await(op.hid?db.from('canal_houses').update(op.o).eq('id',op.hid):db.from('canal_houses').insert(op.o)).select();
+    if(r.error)throw r.error;
+    if(!r.data.length)throw new Error('Modification non autorisée.');
+  }
+}
+function envoyer(){
+  if(enCours)return enCours;
+  const tour=async()=>{
+    const {data:{session}}=await db.auth.getSession();
+    if(!session)return;
+    Q=await tx('file','readonly',o=>o.getAll());
+    for(const op of Q.filter(o=>o.uid==session.user.id&&!o.erreur).sort((a,b)=>a.at.localeCompare(b.at))){
+      try{await traiter(op);await tx('file','readwrite',o=>o.delete(op.key))}
+      catch(e){if(reseau(e))break;op.erreur=e.message;await tx('file','readwrite',o=>o.put(op))}
+    }
+    Q=await tx('file','readonly',o=>o.getAll());
   };
-  const kvGet = k => tx('kv', 'readonly', s => s.get(k));
-  const kvSet = (k, v) => tx('kv', 'readwrite', s => s.put(v, k));
-  const kvDel = k => tx('kv', 'readwrite', s => s.delete(k));
-  const qAll = () => tx('q', 'readonly', s => s.getAll());
-  const qGet = k => tx('q', 'readonly', s => s.get(k));
-  const qPut = o => tx('q', 'readwrite', s => s.put(o));
-  const qDel = k => tx('q', 'readwrite', s => s.delete(k));
-  const qClear = () => tx('q', 'readwrite', s => s.clear());
+  // Un seul envoi à la fois, même avec plusieurs onglets ouverts
+  enCours=(navigator.locks?navigator.locks.request('cp_envoi',tour):tour()).finally(()=>{enCours=null;bandeau()});
+  return enCours;
+}
 
-  /* ---------- Comptes supprimés : gardés pour afficher les noms dans l'historique, masqués partout ailleurs ---------- */
-  const wrapU = arr => {
-    const dead = arr.filter(u => u.deleted_at), alive = arr.filter(u => !u.deleted_at);
-    alive.dead = dead;
-    alive.find = function (fn) { return Array.prototype.find.call(this, fn) || dead.find(fn); };
-    return alive;
-  };
-  const allB = all;
-  all = async function (t, f) { const r = await allB(t, f); return t == 'canal_users' ? wrapU(r) : r; };
+async function ajouterOp(op){
+  await tx('file','readwrite',o=>o.put(op));
+  Q=await tx('file','readonly',o=>o.getAll());
+  $('dlg').close();montrer();render();
+  if(!navigator.onLine){toast('Enregistré sur le téléphone. Envoi au retour du réseau.');return}
+  await envoyer();
+  const reste=Q.find(o=>o.key==op.key);
+  if(reste){toast(reste.erreur?'Refusé : '+reste.erreur:'Réseau faible : opération en attente.');montrer();render();return}
+  await soft(synchroniser);
+  toast('Enregistré');
+  if(op.type=='pay'){const p=P.find(x=>x.reference==op.ref);if(p)open('receipt',p.id)}
+}
 
-  /* ---------- Bandeau d'état ---------- */
-  const st = document.createElement('style');
-  st.textContent = '#net{position:sticky;top:0;z-index:6;color:#fff;padding:8px 12px;border-radius:10px;margin:0 0 8px;font-size:13px;font-weight:600;text-align:center;cursor:pointer}.lbl{display:block;color:var(--mut);margin:2px 0 4px;font-size:12px}.chips{flex-wrap:wrap}';
-  document.head.append(st);
-  const net = document.createElement('div');
-  net.id = 'net'; net.hidden = true;
-  document.querySelector('header').after(net);
-  net.onclick = () => { if (navigator.onLine) load(); };
-
-  function updateNet() {
-    const pend = OPS.filter(live).length, rej = OPS.length - pend, off = !navigator.onLine || offlineData;
-    pendingN = pend;
-    let t = '', c = '';
-    if (off) { t = '⚠ Hors connexion' + (pend ? ' · ' + pend + ' opération(s) en attente' : ' · vos saisies sont conservées sur l’appareil'); c = '#c97a06'; }
-    else if (pend) { t = '↻ ' + pend + ' opération(s) en attente de synchronisation (toucher pour synchroniser)'; c = '#0a6be0'; }
-    else if (rej) { t = '⚠ ' + rej + ' opération(s) rejetée(s) par le serveur : voir « Plus »'; c = '#c0392b'; }
-    net.hidden = !t; net.textContent = t; net.style.background = c;
+const enAttente=id=>String(id).startsWith('hl-');
+const saveAvant=save,openAvant=open;
+open=function(a,id){
+  if((a=='receipt'||a=='cancel')&&enAttente(id))return toast('Disponible après synchronisation.');
+  if(a=='pay'&&enAttente(id))return toast('Synchronisez d’abord cette nouvelle maison.');
+  openAvant(a,id);
+};
+save=async function(){
+  const {a,id}=cur,v=i=>$(i).value.trim();
+  const neuf=()=>({key:'hl-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),uid:owner,at:new Date().toISOString()});
+  if(a=='pay'){
+    const h=H.find(x=>x.id==id),amount=Number(v('v'));
+    if(!(amount>0))return toast('Saisissez un montant valide.');
+    if(amount>due(h))return toast('Le montant dépasse le reste dû ('+F(due(h))+').');
+    const n=neuf(),code=n.key.toUpperCase();
+    return ajouterOp({...n,type:'pay',hid:id,amount,method:v('m'),motif:v('mo'),ref:(v('rf').slice(0,40)+' '+code).trim()});
   }
-  async function refreshOps() {
-    try { OPS = (await qAll()).sort((a, b) => a.seq - b.seq); } catch (_) { OPS = []; }
-    updateNet();
+  if(a=='house'){
+    const o={name:v('n'),address:v('ad'),payer:v('py'),phone:v('tel'),fee:Number(v('v')),agent_id:v('g')||null,active:!!v('s')};
+    if(!o.name||!(o.fee>0))return toast('Saisissez le nom et le montant.');
+    const attente=Q.find(x=>x.key==id);
+    if(attente)return ajouterOp({...attente,o,erreur:null});
+    return ajouterOp({...neuf(),type:'house',hid:id||null,o});
   }
+  if(!navigator.onLine)return toast('Connexion requise pour cette action.');
+  if(a=='remit')cur.ids=cur.ids.filter(x=>!enAttente(x));
+  return saveAvant();
+};
 
-  /* ---------- Données locales = données du serveur + opérations en attente ---------- */
-  const capture = () => { BASE = { H: H.slice(), D: D.slice(), P: P.slice() }; };
-  async function saveSnap() {
-    try {
-      await kvSet('snap', { ts: Date.now(), me, U: [...U, ...(U.dead || [])], H: BASE.H, D: BASE.D, P: BASE.P, S, DIR, M, L, msgOK });
-      lastSnap = Date.now();
-    } catch (_) {}
+// ---------- Bandeau d'état ----------
+function bandeau(){
+  let el=$('hl');
+  if(!el){el=document.createElement('div');el.id='hl';$('main').insertAdjacentElement('beforebegin',el)}
+  const mes=Q.filter(o=>o.uid==owner),att=mes.filter(o=>!o.erreur).length,autres=Q.length-mes.length;
+  el.className=!navigator.onLine||Q.length?'acct':'';
+  if(!el.className){el.innerHTML='';return}
+  el.innerHTML=`<span>${navigator.onLine?'':'📴 Hors connexion. '}${att?att+' opération(s) en attente. ':''}${autres?autres+' en attente sur un autre compte.':''}`
+    +mes.filter(o=>o.erreur).map(o=>`<br>⚠️ ${esc(o.type=='pay'?F(o.amount)+' – '+(H.find(h=>h.id==o.hid)?.name||''):o.o.name)} refusé : ${esc(o.erreur)} <button class="mini" data-hlretry="${o.key}">Réessayer</button> <button class="mini" data-hldel="${o.key}">Supprimer</button>`).join('')
+    +'</span>';
+}
+
+// ---------- Comptes mémorisés (super admin) ----------
+const css=document.createElement('style');
+css.textContent='.acct{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border-radius:12px;padding:8px 12px;margin-bottom:10px;font-size:13px}.acct>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}.acct select{margin:4px 0 0;padding:8px;font-size:14px}.rl{flex:none;color:#fff;border-radius:99px;padding:2px 10px;font-weight:700;font-size:12px}.rl-SUPER_ADMIN{background:var(--violet)}.rl-ADMIN{background:var(--blue)}.rl-AGENT{background:var(--green)}';
+document.head.append(css);
+const ROLES={SUPER_ADMIN:'SUPER ADMIN',ADMIN:'ADMIN',AGENT:'AGENT'},KEY='cp_comptes_v1';
+const lire=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(_){return[]}};
+const ecrire=l=>{try{localStorage.setItem(KEY,JSON.stringify(l))}catch(_){toast('Stockage du téléphone plein ou bloqué.')}};
+const sauver=c=>{const l=lire(),i=l.findIndex(x=>x.email==c.email);if(i>=0)l[i]={...l[i],...c};else l.push(c);ecrire(l)};
+const courriel=()=>{try{return JSON.parse(localStorage.getItem(AUTH)).user.email}catch(_){return''}};
+async function memoriser(){
+  const {data:{session:s}}=await db.auth.getSession();
+  if(s&&me&&s.user.id==me.id)sauver({email:s.user.email,name:me.name,role:me.role,access_token:s.access_token,refresh_token:s.refresh_token});
+}
+function peindre(){
+  if(!me)return;
+  let el=$('acct');
+  if(!el){el=document.createElement('div');el.id='acct';el.className='acct';$('main').insertAdjacentElement('beforebegin',el)}
+  const email=courriel(),sa=me.role=='SUPER_ADMIN';
+  if(sa&&!lire().some(x=>x.email==email))soft(memoriser).then(()=>{if(lire().some(x=>x.email==email))peindre()});
+  const l=lire(),multi=sa||(l.length>=2&&l.some(x=>x.email==email));
+  if(multi&&$('acctsel')&&document.activeElement===$('acctsel'))return;
+  const badge=`<span class="rl rl-${me.role}">${ROLES[me.role]||esc(me.role)}</span>`;
+  el.innerHTML=multi?`<span>Compte :<select id="acctsel" aria-label="Changer de compte">${l.map(c=>`<option value="${esc(c.email)}" ${c.email==email?'selected':''}>${esc(c.email)} · ${ROLES[c.role]||''}</option>`).join('')}${sa?'<option value="__add">➕ Ajouter un compte…</option>':''}</select></span>${badge}`:`<span>Compte : <b>${esc(email)}</b></span>${badge}`;
+}
+async function basculer(c){
+  await soft(memoriser);
+  toast('Changement de compte…');
+  const {error}=await db.auth.setSession({access_token:c.access_token,refresh_token:c.refresh_token});
+  if(error){peindre();if(reseau(error))return toast(error.message);return formulaire(c.email)}
+  try{await db.removeAllChannels()}catch(_){}
+  chn=null;tab=0;flt=0;q='';U=[];H=[];P=[];D=[];M=[];DIR=[];S={};L=[];chat=null;draft='';rc={};dueC=null;me=null;B=null;
+  $('acct')?.remove();
+  await load();
+}
+function formulaire(email=''){
+  $('dlg').innerHTML=`<h2>${email?'Ressaisir le mot de passe':'Ajouter un compte'}</h2><input id="aem" type="email" placeholder="E-mail du compte" value="${esc(email)}" autocomplete="off"><input id="apw" type="password" placeholder="Mot de passe" autocomplete="off"><button class="btn" data-addacc="1">Valider</button><button class="btn b" data-close="1">Retour</button>`;
+  $('dlg').showModal();
+}
+async function ajouter(b){
+  const em=$('aem').value.trim().toLowerCase(),pw=$('apw').value;
+  if(!em||!pw)return toast('Saisissez l’e-mail et le mot de passe.');
+  b.disabled=true;
+  try{
+    const tmp=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'cp_tmp'}});
+    const {data,error}=await tmp.auth.signInWithPassword({email:em,password:pw});
+    if(error)throw new Error(reseau(error)?'Connexion Internet requise.':'E-mail ou mot de passe incorrect.');
+    const s=data.session,{data:p}=await tmp.from('canal_users').select('name,role,active').eq('id',s.user.id).maybeSingle();
+    if(!p||!p.active)throw new Error('Compte introuvable ou bloqué.');
+    await soft(memoriser);
+    sauver({email:s.user.email,name:p.name,role:p.role,access_token:s.access_token,refresh_token:s.refresh_token});
+    $('dlg').close();peindre();toast('Compte ajouté.');
+  }catch(e){toast(e.message)}
+  b.disabled=false;
+}
+db.auth.onAuthStateChange((ev,s)=>{
+  if(s&&lire().some(x=>x.email==s.user.email))sauver({email:s.user.email,access_token:s.access_token,refresh_token:s.refresh_token});
+});
+
+const renderAvant=render;
+render=function(){renderAvant();peindre();bandeau()};
+
+document.addEventListener('change',e=>{
+  if(e.target.id!='acctsel')return;
+  const v=e.target.value,c=lire().find(x=>x.email==v);
+  e.target.value=courriel();
+  if(v!='__add'&&v==courriel())return;
+  if(!navigator.onLine)return toast('Connexion requise pour changer de compte.');
+  if(v=='__add')formulaire();else if(c?.refresh_token)basculer(c);else formulaire(v);
+});
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.addacc)ajouter(b);
+  else if(d.out){
+    // Déconnexion : les e-mails restent, les sessions et les données en cache sont effacées
+    ecrire(lire().map(({email,name,role})=>({email,name,role})));
+    B=null;$('acct')?.remove();$('hl')?.remove();
+    await tx('snap','readwrite',o=>o.clear());
+  }else if(d.hlretry){
+    const op=Q.find(o=>o.key==d.hlretry);op.erreur=null;await tx('file','readwrite',o=>o.put(op));await envoyer();load();
+  }else if(d.hldel&&confirm('Supprimer définitivement cette opération non envoyée ?')){
+    await tx('file','readwrite',o=>o.delete(d.hldel));load();
   }
-  async function recompute() {
-    await refreshOps();
-    if (!BASE) return;
-    const ops = OPS.filter(live);
-    if (!ops.length) { H = BASE.H.slice(); D = BASE.D.slice(); P = BASE.P.slice(); return; }
-    const h = BASE.H.map(x => ({ ...x })), d = BASE.D.slice(), p = BASE.P.slice();
-    const dueOf = id => d.filter(x => x.house_id == id).reduce((t, x) => t + x.amount, 0) - p.filter(x => x.house_id == id && !x.cancelled_at).reduce((t, x) => t + x.amount, 0);
-    for (const o of ops) {
-      if (o.type == 'house') {
-        const i = h.findIndex(x => x.id == o.row.id);
-        if (i >= 0) h[i] = { ...h[i], ...o.row };
-        else { h.push({ ...o.row, created_at: o.at }); d.push({ house_id: o.row.id, month: o.at.slice(0, 7) + '-01', amount: o.row.fee }); }
-      } else if (!p.some(x => x.client_id == o.id)) {
-        p.push({
-          id: o.id, client_id: o.id, house_id: o.house, agent_id: me.id, amount: o.amount, method: o.method, paid_at: o.at,
-          reference: o.ref || null, motif: o.motif || 'Abonnement canal', balance_after: dueOf(o.house) - o.amount,
-          receipt_no: 'PROV-' + o.id.slice(0, 6).toUpperCase(), cancelled_at: null, cancel_reason: null, remitted_at: null, _pending: true
-        });
-      }
-    }
-    H = h.sort((a, b) => a.name.localeCompare(b.name));
-    D = d;
-    P = p.sort((a, b) => b.paid_at.localeCompare(a.paid_at));
-  }
+});
 
-  /* ---------- Synchronisation ---------- */
-  async function syncCore() {
-    const out = { ok: 0, rej: 0, auth: false };
-    if (syncing) return out;
-    syncing = true;
-    try {
-      const { data: { session } } = await db.auth.getSession();
-      if (!session) { out.auth = true; return out; }
-      let bill = false;
-      for (const o of OPS.filter(live)) {
-        let err = null;
-        try {
-          if (o.type == 'house') {
-            const r = await db.from('canal_houses').upsert(o.row, { onConflict: 'id' });
-            err = r.error; if (!err) bill = true;
-          } else {
-            if (bill) { await db.rpc('canal_bill'); bill = false; }
-            const r = await db.rpc('canal_pay', { p_house: o.house, p_amount: o.amount, p_method: o.method, p_ref: o.ref || null, p_motif: o.motif || null, p_client: o.id, p_paid_at: o.at });
-            err = r.error;
-          }
-        } catch (e) { err = e; }
-        if (!err) { await qDel(o.key); out.ok++; }
-        else if (isNet(err) || isAuth(err)) { out.auth = isAuth(err); break; }
-        else { o.status = 'rejected'; o.error = err.message || String(err); await qPut(o); out.rej++; }
-      }
-    } finally { syncing = false; await refreshOps(); }
-    return out;
-  }
+const reprendre=async()=>{if(!owner||!navigator.onLine)return;await soft(envoyer);refresh()};
+addEventListener('online',reprendre);
+addEventListener('offline',bandeau);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)reprendre()});
 
-  /* ---------- Chargement : serveur si possible, sinon instantané local ---------- */
-  const loadB = load;
-  async function loadOffline() {
-    const s = await kvGet('snap').catch(() => null);
-    if (!s) {
-      $('nav').hidden = true;
-      $('main').innerHTML = card('Hors connexion', '<p>Aucune donnée locale sur cet appareil. Connectez-vous une première fois avec Internet pour activer le mode hors connexion.</p><button class="btn b" data-reload="1">Réessayer</button>');
-      updateNet(); return;
-    }
-    offlineData = true;
-    me = s.me; U = wrapU(s.U); H = s.H; D = s.D; P = s.P; S = s.S || {}; DIR = s.DIR || []; M = s.M || []; L = s.L || []; msgOK = !!s.msgOK; rc = {};
-    capture(); await recompute(); render(); updateNet();
-  }
-  load = async function () {
-    if (loading) return;
-    loading = true;
-    try {
-      if (!navigator.onLine) return await loadOffline();
-      await refreshOps();
-      let s = null;
-      if (!syncing && OPS.some(live)) s = await syncCore();
-      const r0 = renders;
-      await loadB();
-      const m = $('main').textContent || '';
-      const failed = renders == r0 && (/Chargement impossible/.test(m) || (/Se connecter/.test(m) && hasToken()));
-      if (failed && await kvGet('snap').catch(() => null)) return await loadOffline();
-      if (renders == r0) return; // compte bloqué ou écran de connexion : on ne montre jamais de données locales
-      offlineData = false; lastRef = Date.now(); capture(); await saveSnap(); await recompute(); listenHouses();
-      if (OPS.some(live)) render(); else updateNet();
-      const msg = s ? [s.ok ? s.ok + ' opération(s) synchronisée(s)' : '', s.rej ? s.rej + ' rejetée(s) : voir « Plus »' : '', s.auth ? 'Session expirée : reconnectez-vous' : ''].filter(Boolean).join(' · ') : '';
-      if (msg) toast(msg);
-    } finally { loading = false; }
-  };
-
-  const renderB = render;
-  render = function () { renders++; renderB(); updateNet(); };
-
-  const refreshB = refresh;
-  refresh = async function () {
-    await refreshB();
-    lastRef = Date.now();
-    capture();
-    if (OPS.some(live)) await recompute();
-    else if (Date.now() - lastSnap > 30000) saveSnap();
-    if (tab == 1 && $('list')) $('list').innerHTML = listX();
-    else if (OPS.some(live) && idle()) render();
-  };
-
-  /* Temps réel : une maison ajoutée ou modifiée sur un appareil apparaît sur les autres (recouvreur, admin, super admin) */
-  function listenHouses() {
-    try {
-      if (!db || !db.channel || (hch && db.getChannels().includes(hch))) return;
-      const go = () => { clearTimeout(listenHouses.t); listenHouses.t = setTimeout(() => refresh(), 800); };
-      hch = db.channel('canal-houses-live')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'canal_houses' }, go)
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'canal_dues' }, go)
-        .subscribe();
-    } catch (_) {}
-  }
-
-  /* ---------- Maisons : « Non attribuée » clair, visible, filtrable ---------- */
-  const pendH = () => new Set(OPS.filter(o => live(o) && o.type == 'house').map(o => o.row.id));
-  const houseRowX = (h, pend) => row(h.name,
-    `${esc(h.address)} · ${h.agent_id ? esc(who(h.agent_id)) : '<b>Non attribuée</b>'}${h.active ? '' : ' · Résilié'}${pend.has(h.id) ? ' · ⏳ à synchroniser' : ''}<br>${late(h)}`,
-    (due(h) ? btn('pay', h.id, 'Encaisser') : '') +
-    (h.phone ? link('tel:' + esc(h.phone), 'Appeler') + (due(h) ? link(wa(h.phone, `Bonjour ${h.name}, votre abonnement canal présente un solde de ${F(due(h))}. Merci. CITÉ PORT`), 'Relancer') : '') : '') +
-    (admin() ? btn('house', h.id, 'Modifier') : ''));
-  const listX = () => {
-    const pend = pendH(), qq = q.toLowerCase();
-    return H.filter(h => (h.name + ' ' + h.address + ' ' + h.phone).toLowerCase().includes(qq) &&
-      (flt == 0 || (flt == 1 ? due(h) : flt == 2 ? !due(h) : !h.agent_id))).map(h => houseRowX(h, pend)).join('') || '<p>Aucune maison.</p>';
-  };
-  const maisonsView = () => `<input id="search" placeholder="Rechercher : nom, adresse, téléphone" value="${esc(q)}">` +
-    '<div class="chips">' + ['Toutes', 'Impayées', 'À jour', 'Non attribuées'].map((t, k) => `<button class="mini ${k == flt ? 'on' : ''}" data-flt="${k}">${t}</button>`).join('') + '</div>' +
-    card('Maisons', `<div id="list">${listX()}</div>`) + (admin() ? '<button class="btn b" data-act="house">Ajouter une maison</button>' : '');
-  document.addEventListener('input', e => {
-    if (e.target.id == 'search' && tab == 1) { e.stopImmediatePropagation(); q = e.target.value; $('list').innerHTML = listX(); }
-  }, true);
-
-  /* ---------- Recouvreurs : bouton Supprimer ---------- */
-  const canDel = u => me.role == 'SUPER_ADMIN' || (me.role == 'ADMIN' && u.role == 'AGENT');
-  const agentsView = () => card('Recouvreurs', U.filter(u => u.id != me.id).map(u => row(u.name + (u.active ? '' : ' (bloqué)'), esc(u.zone) + '<br>' + stat(u.id),
-    btn('fiche', u.id, 'Fiche') + (held(u.id).length ? btn('remit', u.id, 'Valider le versement') : '') + btn('user', u.id, 'Modifier') + (canDel(u) ? btn('delete', u.id, 'Supprimer') : ''))).join('')) +
-    '<button class="btn b" data-act="newagent">➕ Ajouter un recouvreur</button>';
-  const viewB = view;
-  view = function () {
-    if (tab == 1) return maisonsView();
-    if (tab == 3 && admin()) return agentsView();
-    return viewB();
-  };
-
-  /* ---------- Fenêtres : libellés du formulaire maison, reçu provisoire, suppression ---------- */
-  const openB = open;
-  open = function (a, id) {
-    if (a == 'delete') {
-      const u = U.find(x => x.id == id);
-      if (!u) return;
-      cur = { a: 'delete', id };
-      document.body.append($('toast'));
-      $('dlg').innerHTML = `<h2>Supprimer le compte de ${esc(u.name)} ?</h2><p>La connexion de ce compte sera supprimée définitivement et ses maisons repasseront à « Non attribuée ». L’historique des paiements et des messages est conservé.</p><small class="lbl">Impossible s’il s’agit du dernier administrateur ou si des espèces n’ont pas été versées.</small><input id="dc" placeholder="Tapez SUPPRIMER pour confirmer" autocomplete="off"><button class="btn" style="background:#c0392b" data-ok="1">Supprimer définitivement</button><button class="btn b" data-close="1">Retour</button>`;
-      $('dlg').showModal();
-      return;
-    }
-    openB(a, id);
-    if (a == 'house' && $('dlg').open) {
-      const g = $('g'), s = $('s');
-      if (g) { g.options[0].text = 'Non attribuée (aucun recouvreur)'; g.insertAdjacentHTML('beforebegin', '<small class="lbl">Recouvreur responsable de cette maison</small>'); }
-      if (s) s.insertAdjacentHTML('beforebegin', '<small class="lbl">Statut de l’abonnement</small>');
-    }
-    if (a == 'pay' && $('dlg').open && (!navigator.onLine || offlineData)) {
-      const b = $('dlg').querySelector('[data-ok]');
-      if (b) b.insertAdjacentHTML('beforebegin', '<small class="lbl">Hors connexion : le reçu sera provisoire (PROV-…). Le numéro définitif sera attribué à la synchronisation.</small>');
-    }
-  };
-
-  /* ---------- Enregistrements : paiement, maison, suppression ---------- */
-  async function enqueue(op) {
-    try { await qPut(op); } catch (_) { toast('Stockage local indisponible : opération non enregistrée.'); return false; }
-    await recompute();
-    return true;
-  }
-  async function savePay() {
-    const id = cur.id, h = H.find(x => x.id == id), v = i => $(i).value.trim(), amt = Number(v('v'));
-    if (!(amt > 0)) return toast('Saisissez un montant valide.');
-    if (amt > due(h)) return toast('Le montant dépasse le reste dû (' + F(due(h)) + ').');
-    const cid = uuid(), at = new Date().toISOString();
-    const op = { key: 'p:' + cid, id: cid, type: 'pay', seq: Date.now(), at, house: id, amount: amt, method: v('m'), ref: v('rf') || null, motif: v('mo') || null, status: 'pending' };
-    if (navigator.onLine && !offlineData) {
-      let r;
-      try { r = await db.rpc('canal_pay', { p_house: id, p_amount: amt, p_method: op.method, p_ref: op.ref, p_motif: op.motif, p_client: cid, p_paid_at: at }); }
-      catch (e) { r = { error: e }; }
-      if (!r.error) {
-        const pid = Array.isArray(r.data) ? r.data[0] && r.data[0].id : r.data && r.data.id;
-        $('dlg').close(); await load(); toast('Enregistré');
-        if (pid) open('receipt', pid);
-        return;
-      }
-      if (!isNet(r.error) && !isAuth(r.error)) return toast(r.error.message);
-    }
-    if (!(await enqueue(op))) return;
-    $('dlg').close(); render(); toast('Enregistré sur l’appareil : envoi automatique dès le retour de la connexion.');
-    open('receipt', cid);
-  }
-  async function saveHouse() {
-    const id = cur.id, v = i => $(i).value.trim();
-    const row_ = { id: id || uuid(), name: v('n'), address: v('ad'), phone: v('tel'), fee: Number(v('v')), agent_id: v('g') || null, active: !!v('s') };
-    if (!row_.name || !(row_.fee > 0)) return toast('Saisissez le nom et le montant.');
-    const key = 'h:' + row_.id, prev = await qGet(key).catch(() => null);
-    const op = { key, type: 'house', row: row_, isNew: prev ? prev.isNew : !id, seq: prev ? prev.seq : Date.now(), at: prev ? prev.at : new Date().toISOString(), status: 'pending' };
-    if (navigator.onLine && !offlineData) {
-      let r;
-      try { r = await db.from('canal_houses').upsert(row_, { onConflict: 'id' }); } catch (e) { r = { error: e }; }
-      if (!r.error) {
-        if (prev) await qDel(key).catch(() => {});
-        $('dlg').close(); await load(); toast('Enregistré'); return;
-      }
-      if (!isNet(r.error) && !isAuth(r.error)) return toast(r.error.message);
-    }
-    if (!(await enqueue(op))) return;
-    $('dlg').close(); render(); toast('Enregistré sur l’appareil : envoi automatique dès le retour de la connexion.');
-  }
-  async function saveDelete() {
-    if ((($('dc') && $('dc').value) || '').trim().toUpperCase() != 'SUPPRIMER') return toast('Tapez SUPPRIMER pour confirmer.');
-    const { error } = await db.rpc('canal_delete_user', { p_id: cur.id });
-    if (error) return toast(error.message);
-    $('dlg').close(); await load(); toast('Compte supprimé');
-  }
-  const saveB = save;
-  save = async function () {
-    const a = cur.a;
-    if (a == 'pay') return savePay();
-    if (a == 'house') return saveHouse();
-    if (['cancel', 'remit', 'newagent', 'user', 'delete'].includes(a) && (!navigator.onLine || offlineData)) return toast(NEEDS_NET);
-    if (a == 'delete') return saveDelete();
-    return saveB();
-  };
-  const sendB = send, saveCfgB = saveCfg;
-  send = function (b) { if (!navigator.onLine || offlineData) return toast('Messagerie : connexion Internet requise.'); return sendB(b); };
-  saveCfg = function (b) { if (!navigator.onLine || offlineData) return toast(NEEDS_NET); return saveCfgB(b); };
-
-  /* ---------- Onglet « Plus » : carte Synchronisation ---------- */
-  const labelOf = o => o.type == 'house'
-    ? 'Maison : ' + o.row.name + (o.isNew ? ' (nouvelle)' : ' (modifiée)')
-    : 'Paiement : ' + ((H.find(h => h.id == o.house) || {}).name || 'maison') + ' · ' + F(o.amount) + ' · ' + o.method;
-  function syncCard() {
-    const pend = OPS.filter(live), rej = OPS.filter(o => !live(o));
-    const rows = pend.map(o => row(labelOf(o), new Date(o.at).toLocaleString('fr-FR') + ' · en attente')).join('') +
-      rej.map(o => row('⚠ ' + labelOf(o), esc(o.error || 'Rejetée par le serveur') + '<br>' + new Date(o.at).toLocaleString('fr-FR'), `<button class="mini" data-disc="${esc(o.key)}">Retirer</button>`)).join('');
-    return card('Synchronisation', `<p>${pend.length ? pend.length + ' opération(s) en attente d’envoi.' : 'Tout est synchronisé.'}${offlineData || !navigator.onLine ? ' Mode hors connexion actif.' : ''}</p>` + rows + (navigator.onLine ? '<button class="btn b" data-sync="1">Synchroniser maintenant</button>' : ''));
-  }
-  const reportB = report;
-  report = function () { return reportB() + syncCard(); };
-
-  document.addEventListener('click', async e => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    const d = b.dataset;
-    if (d.sync) { b.disabled = true; await load(); b.disabled = false; }
-    else if (d.disc) { if (confirm('Retirer cette opération rejetée ?')) { await qDel(d.disc); await recompute(); render(); } }
-  });
-  // Déconnexion : on prévient avant de perdre des opérations non synchronisées, et on efface les données locales
-  document.addEventListener('click', e => {
-    const b = e.target.closest('button');
-    if (!b || !b.dataset.out) return;
-    if (pendingN > 0 && !confirm('⚠ ' + pendingN + ' opération(s) ne sont pas encore synchronisées et seront PERDUES si vous vous déconnectez.\n\nOK = me déconnecter quand même\nAnnuler = rester connecté')) {
-      e.stopImmediatePropagation(); e.preventDefault(); return;
-    }
-    kvDel('snap').catch(() => {}); qClear().then(refreshOps).catch(() => {});
-    offlineData = false; BASE = null;
-  }, true);
-
-  /* ---------- Retour de la connexion ---------- */
-  async function tick() {
-    if (!navigator.onLine || loading || syncing || !me || !(offlineData || pendingN > 0) || !idle()) return;
-    if (offlineData) { // « en ligne » mais réseau coupé ? on teste avant de recharger l'écran
-      try {
-        const c = new AbortController(), t = setTimeout(() => c.abort(), 4000);
-        await fetch(SUPABASE_URL + '/rest/v1/', { headers: { apikey: SUPABASE_ANON_KEY }, signal: c.signal });
-        clearTimeout(t);
-      } catch (_) { return; }
-    }
-    await load();
-  }
-  addEventListener('online', () => { updateNet(); setTimeout(tick, 600); });
-  addEventListener('offline', updateNet);
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) return;
-    tick();
-    if (navigator.onLine && !offlineData && me && Date.now() - lastRef > 60000 && idle()) refresh();
-  });
-  setInterval(tick, 15000);
-
-  /* ---------- Démarrage ---------- */
-  try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (_) {}
-  refreshOps().then(() => { if (typeof db !== 'undefined' && db) load(); });
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+navigator.storage?.persist?.();
+load();
 })();
