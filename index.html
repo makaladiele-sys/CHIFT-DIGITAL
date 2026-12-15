@@ -6,7 +6,7 @@
 (()=>{const montrer=m=>{try{let e=document.getElementById('erreur');if(!e){e=document.createElement('pre');e.id='erreur';e.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99;margin:0;padding:12px;background:#b00020;color:#fff;font:12px/1.4 monospace;white-space:pre-wrap;max-height:50vh;overflow:auto';(document.body||document.documentElement).append(e)}e.textContent='Erreur : '+m+'\n(Envoyez une capture de ce message au développeur)'}catch(_){}};
 addEventListener('error',x=>montrer((x.message||'inconnue')+(x.filename?'\n'+x.filename.split('/').pop()+':'+x.lineno:'')));
 addEventListener('unhandledrejection',x=>montrer(String(x.reason&&x.reason.message||x.reason)))})();
-</script><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#073a80"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="format-detection" content="telephone=no"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Réseau canal">
+</script><link rel="icon" href="data:,"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#073a80"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="format-detection" content="telephone=no"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Réseau canal">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <style>
 :root{--bg:#eef4fd;--card:#fff;--ink:#0b2f6b;--mut:#5a6f93;--blue:#0a6be0;--navy:#073a80;--green:#079c6b;--orange:#c97a06;--violet:#5a45d6;--line:#dde7f5;color-scheme:light}
@@ -101,7 +101,7 @@ body:has(dialog[open]){overflow:hidden}
 @media(min-width:1280px){.wrap{max-width:1180px}}
 @media print{nav,#toast,#acct,#hl{display:none!important}body{padding:0}}
 </style>
-</head><body><div class="wrap"><header><span class="l"><!-- LOGO : remplacez src="logo.png" par votre ancienne valeur src="data:image/png;base64,..." (copiée de votre ancien index.html), ou placez logo.png à côté de ce fichier --><img src="logo.png" alt="Port Autonome de Dakar"></span><b>CITÉ PORT<br><small>Réseau canal</small></b></header><main id="main"></main></div>
+</head><body><div class="wrap"><header><span class="l"><!-- LOGO : remplacez src="logo.png" par votre ancienne valeur src="data:image/png;base64,..." (copiée de votre ancien index.html), ou placez logo.png à côté de ce fichier --><<img src="logo.png" alt="Port Autonome de Dakar" onerror="this.parentNode.hidden=true"></span><b>CITÉ PORT<br><small>Réseau canal</small></b></header><main id="main"></main></div>
 <nav id="nav" hidden></nav><div id="toast" role="status"></div><dialog id="dlg"></dialog>
 <script>
 // À REMPLIR : Supabase > Project Settings > API (clé « anon public » uniquement, jamais « service_role »)
