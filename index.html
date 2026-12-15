@@ -569,11 +569,14 @@ save=async function(){
 <script>
 // ===== Inscription d'une nouvelle organisation (SaaS) =====
 (()=>{
-  const loginBase=login;
-  login=function(){
-    loginBase();
-    $('main').insertAdjacentHTML('beforeend','<button class="btn" data-signup="1" style="background:var(--navy)">Créer mon organisation (essai gratuit 14 jours)</button>');
+  // Ajoute le bouton dès que l'écran de connexion est affiché, quel que soit le script qui l'a dessiné
+  const ajouter=()=>{
+    const m=document.getElementById('main');
+    if(m&&document.getElementById('em')&&!m.querySelector('[data-signup]'))
+      m.insertAdjacentHTML('beforeend','<button class="btn" data-signup="1" style="background:var(--navy)">Créer mon organisation (essai gratuit 14 jours)</button>');
   };
+  new MutationObserver(ajouter).observe(document.getElementById('main'),{childList:true});
+  ajouter();
   const form=()=>{
     $('nav').hidden=true;
     $('main').innerHTML=card('Créer mon organisation',
@@ -607,8 +610,6 @@ save=async function(){
       load();toast('Bienvenue ! Votre essai de 14 jours commence.');
     }
   });
-  // si la page affiche déjà l'écran de connexion au moment du chargement
-  if(document.getElementById('em')&&!document.querySelector('[data-signup]'))login();
 })();
 </script>
 <script src="canal-hl.js"></script>
