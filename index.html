@@ -1,7 +1,12 @@
 <!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
 <link rel="preconnect" href="https://hcqjihcxtptebrsfbtmw.supabase.co" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>CITÉ PORT – Réseau canal</title>
-<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#073a80"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="format-detection" content="telephone=no"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Réseau canal">
+<script>
+// Si une erreur bloque l'application, on l'affiche au lieu d'une page blanche
+(()=>{const montrer=m=>{try{let e=document.getElementById('erreur');if(!e){e=document.createElement('pre');e.id='erreur';e.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99;margin:0;padding:12px;background:#b00020;color:#fff;font:12px/1.4 monospace;white-space:pre-wrap;max-height:50vh;overflow:auto';(document.body||document.documentElement).append(e)}e.textContent='Erreur : '+m+'\n(Envoyez une capture de ce message au développeur)'}catch(_){}};
+addEventListener('error',x=>montrer((x.message||'inconnue')+(x.filename?'\n'+x.filename.split('/').pop()+':'+x.lineno:'')));
+addEventListener('unhandledrejection',x=>montrer(String(x.reason&&x.reason.message||x.reason)))})();
+</script><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#073a80"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="format-detection" content="telephone=no"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Réseau canal">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <style>
 :root{--bg:#eef4fd;--card:#fff;--ink:#0b2f6b;--mut:#5a6f93;--blue:#0a6be0;--navy:#073a80;--green:#079c6b;--orange:#c97a06;--violet:#5a45d6;--line:#dde7f5;color-scheme:light}
