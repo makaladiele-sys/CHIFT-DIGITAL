@@ -46,20 +46,63 @@ async function synchroniser(){
   if(!session&&!uid()){B=null;$('nav').hidden=true;$('acct')?.remove();$('hl')?.remove();return login()}
   if(!session||session.user.id!=qui)return;
   const bill=await db.rpc('canal_bill');if(bill.error)throw bill.error;
-  const [u,h,p,d,s,dir]=await Promise.all([all('canal_users'),all('canal_houses'),all('canal_payments'),all('canal_dues'),
-    soft(async()=>{const r=await db.from('canal_settings').select('*').eq('id',1).maybeSingle();if(r.error)throw r.error;return r.data}),
-    soft(async()=>{const r=await db.rpc('canal_directory');if(r.error)throw r.error;return r.data})]);
+  const [u,h,p,d,s,dir,org]=await Promise.all([all('canal_users'),all('canal_houses'),all('canal_payments'),all('canal_dues'),
+    soft(async()=>{const r=await db.from('canal_settings').select('*').limit(1).maybeSingle();if(r.error)throw r.error;return r.data}),
+    soft(async()=>{const r=await db.rpc('canal_directory');if(r.error)throw r.error;return r.data}),
+    soft(async()=>{const r=await db.rpc('canal_my_org');if(r.error)throw r.error;return r.data})]);
   if(qui!=owner)return;
+  if(!u.find(x=>x.id==qui)){
+    const pf=await soft(async()=>{const r=await db.rpc('canal_is_platform');if(r.error)throw r.error;return r.data});
+    if(pf){B=null;return plateforme()}
+  }
   p.sort((a,b)=>b.paid_at.localeCompare(a.paid_at));
-  const snap={U:u,H:h,P:p,D:d,S:s||B?.S||{},DIR:dir||B?.DIR||[],M:B?.M||[],L:B?.L||[]};
+  const snap={U:u,H:h,P:p,D:d,S:s||B?.S||{},DIR:dir||B?.DIR||[],M:B?.M||[],L:B?.L||[],O:org||B?.O||null};
   appliquer(snap);
   if(!me||!me.active){await tx('snap','readwrite',o=>o.delete(qui));$('nav').hidden=true;$('main').innerHTML=card('Compte bloqué','<p>Demandez à l’administrateur d’activer votre compte.</p><button class="btn b" data-out="1">Se déconnecter</button>');return}
+  if(org&&org.ok===false){$('nav').hidden=true;$('acct')?.remove();$('main').innerHTML=card('Abonnement '+(org.status=='suspended'?'suspendu':'expiré'),'<p>L’accès de « '+esc(org.name)+' » est interrompu. Contactez votre fournisseur pour le renouveler.</p><button class="btn b" data-reload="1">Actualiser</button><button class="btn b" data-out="1">Se déconnecter</button>');return}
   listen();redessiner();
   const [m,l]=await Promise.all([msgOK?soft(()=>all('canal_messages')):null,admin()?logs():null]);
   if(qui!=owner)return;
   if(m)M=snap.M=m;if(l)L=snap.L=l;
   await tx('snap','readwrite',o=>o.put(snap,qui));
   redessiner();
+}
+
+// ---------- Console de la plateforme (propriétaire du SaaS) ----------
+let ORGS=[];
+async function plateforme(){
+  const r=await db.rpc('canal_platform_orgs');
+  if(r.error){$('main').innerHTML=card('Erreur',esc(r.error.message));return}
+  ORGS=r.data||[];$('main').dataset.tab='p';$('nav').hidden=true;$('acct')?.remove();
+  const j=d=>d?new Date(d).toLocaleDateString('fr-FR'):'Sans limite',b=(a,id,t)=>`<button class="mini" data-po="${a}" data-id="${id}">${t}</button>`;
+  $('main').innerHTML=card('Plateforme · entreprises clientes ('+ORGS.length+')',ORGS.map(o=>row(o.name,`${esc(o.plan)} · ${o.users}/${o.max_users} comptes · ${o.houses} maisons<br>Expire : ${j(o.expires_at)} · ${o.status=='active'?'🟢 Actif':'🔴 Suspendu'}<br>Super admin : ${esc(o.admin_email||'—')}`,
+    b('edit',o.id,'Modifier')+b('ext',o.id,'+12 mois')+b('tog',o.id,o.status=='active'?'Suspendre':'Réactiver')+b('adm',o.id,'Super admin'))).join(''))
+    +'<button class="btn" data-po="new">➕ Nouvelle entreprise</button><button class="btn b" data-reload="1">Actualiser</button><button class="btn b" data-out="1">Se déconnecter</button>';
+}
+async function enregistrerOrg(args){
+  const r=await db.rpc('canal_platform_save_org',args);
+  if(r.error)return toast(r.error.message);
+  if($('dlg').open)$('dlg').close();
+  await plateforme();toast('Enregistré');
+}
+function po(a,id){
+  const o=ORGS.find(x=>x.id==id)||{},base={p_id:id||null,p_name:o.name,p_plan:o.plan,p_max:o.max_users,p_expires:o.expires_at||null,p_status:o.status||'active'};
+  if(a=='ext'){const d=new Date(Math.max(Date.parse(o.expires_at)||0,Date.now()));d.setFullYear(d.getFullYear()+1);return enregistrerOrg({...base,p_expires:d.toISOString()})}
+  if(a=='tog')return enregistrerOrg({...base,p_status:o.status=='active'?'suspended':'active'});
+  if(a=='adm'){$('dlg').innerHTML=`<h2>Super admin de ${esc(o.name)}</h2><input id="pae" type="email" placeholder="E-mail du compte" autocomplete="off"><small>Créez d’abord ce compte dans Supabase > Authentication > Add user (e-mail + mot de passe), puis saisissez son e-mail ici.</small><button class="btn" data-poadm="${id}">Valider</button><button class="btn b" data-close="1">Retour</button>`;return $('dlg').showModal()}
+  const plans=['standard','pro','entreprise'].map(p=>`<option ${o.plan==p?'selected':''} value="${p}">${p[0].toUpperCase()+p.slice(1)}</option>`).join('');
+  $('dlg').innerHTML=`<h2>${a=='new'?'Nouvelle entreprise':'Modifier l’entreprise'}</h2><input id="pn" placeholder="Nom de l’entreprise" maxlength="80" value="${esc(o.name)}"><label for="pp">Formule</label><select id="pp">${plans}</select><label for="pm">Nombre maximum de comptes (hors super admin)</label><input id="pm" type="number" min="1" value="${o.max_users||3}"><label for="pe">Fin d’abonnement</label><input id="pe" type="date" value="${o.expires_at?o.expires_at.slice(0,10):new Date(Date.now()+365*864e5).toISOString().slice(0,10)}"><button class="btn" data-posave="${id||''}">Enregistrer</button><button class="btn b" data-close="1">Retour</button>`;
+  $('dlg').showModal();
+}
+async function posave(id){
+  const o=ORGS.find(x=>x.id==id)||{},e=$('pe').value;
+  enregistrerOrg({p_id:id||null,p_name:$('pn').value.trim(),p_plan:$('pp').value,p_max:Number($('pm').value)||3,p_expires:e?new Date(e+'T23:59:59').toISOString():null,p_status:o.status||'active'});
+}
+async function poadm(org){
+  const em=$('pae').value.trim();if(!em)return toast('Saisissez l’e-mail.');
+  const r=await db.rpc('canal_platform_assign',{p_email:em,p_org:org});
+  if(r.error)return toast(r.error.message);
+  $('dlg').close();await plateforme();toast('Super admin attribué');
 }
 
 load=async function(){
@@ -160,9 +203,10 @@ function bandeau(){
   let el=$('hl');
   if(!el){el=document.createElement('div');el.id='hl';$('main').insertAdjacentElement('beforebegin',el)}
   const mes=Q.filter(o=>o.uid==owner),att=mes.filter(o=>!o.erreur).length,autres=Q.length-mes.length;
-  el.className=!navigator.onLine||Q.length?'acct':'';
+  const exp=B?.O?.expires_at,jours=exp?Math.ceil((Date.parse(exp)-Date.now())/864e5):null,alerte=jours!==null&&jours>=0&&jours<=15?`⏳ Abonnement : expire dans ${jours} jour(s). `:'';
+  el.className=!navigator.onLine||Q.length||alerte?'acct':'';
   if(!el.className){el.innerHTML='';return}
-  el.innerHTML=`<span>${navigator.onLine?'':'📴 Hors connexion. '}${att?att+' opération(s) en attente. ':''}${autres?autres+' en attente sur un autre compte.':''}`
+  el.innerHTML=`<span>${alerte}${navigator.onLine?'':'📴 Hors connexion. '}${att?att+' opération(s) en attente. ':''}${autres?autres+' en attente sur un autre compte.':''}`
     +mes.filter(o=>o.erreur).map(o=>`<br>⚠️ ${esc(o.type=='pay'?F(o.amount)+' – '+(H.find(h=>h.id==o.hid)?.name||''):o.o.name)} refusé : ${esc(o.erreur)} <button class="mini" data-hlretry="${o.key}">Réessayer</button> <button class="mini" data-hldel="${o.key}">Supprimer</button>`).join('')
     +'</span>';
 }
@@ -228,7 +272,7 @@ db.auth.onAuthStateChange((ev,s)=>{
 });
 
 const renderAvant=render;
-render=function(){renderAvant();peindre();bandeau()};
+render=function(){renderAvant();$('main').dataset.tab=chat&&tab==5?'chat':tab;peindre();bandeau()};
 
 document.addEventListener('change',e=>{
   if(e.target.id!='acctsel')return;
@@ -241,6 +285,9 @@ document.addEventListener('change',e=>{
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.addacc)ajouter(b);
+  else if(d.po)po(d.po,d.id);
+  else if(d.posave!==undefined)posave(d.posave);
+  else if(d.poadm)poadm(d.poadm);
   else if(d.out){
     // Déconnexion : les e-mails restent, les sessions et les données en cache sont effacées
     ecrire(lire().map(({email,name,role})=>({email,name,role})));
