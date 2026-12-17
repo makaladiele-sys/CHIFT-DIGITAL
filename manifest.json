@@ -1,19 +1,38 @@
 {
-  "name": "CITÉ PORT – Réseau canal",
-  "short_name": "Réseau canal",
-  "description": "Recouvrement des abonnements canal : maisons, paiements, reçus.",
-  "lang": "fr",
-  "start_url": "./",
-  "scope": "./",
-  "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#eef4fd",
-  "theme_color": "#073a80",
-  "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
-  ]
+ "name": "Réseau canal – abonnements",
+ "short_name": "Réseau canal",
+ "description": "Recouvrement des abonnements canal : maisons, paiements, reçus.",
+ "lang": "fr",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#eef4fd",
+ "theme_color": "#073a80",
+ "icons": [
+  {
+   "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADAAQMAAABoEv5EAAAABlBMVEX///8Ka+B+Vga8AAABLklEQVR42u2XQY7DIAxFP1xgjjBX6c3So3GEHoFllyxRxcAsQoxtQOquqmQWkdCL7YeDSOIa1sPDgAEDBgDgvgEtbECNG1DSBuS8AY+yAeGPK7YxgGNMWEQDwjJVBeISFCAtQQbyEiSgLEEE6pi5ce6602yKaKrxtKICAL+LBZYuMKXKdFEgUZgCsbdlAgFCl6z6vcdkVVmcSFVYJQEycxMgCc5Az/GaQGCtFLrX/FC6TUVSqpeqRSArOwJJrYdAVB0gEFTPaJc4uSkogj2HmwAVUL5elhx+HTwB5euVLQV7ZUvluq4DlK/XttfG9tr2Suu17SXiZdOH+gkeHBQG+EHVC566Tpx6jSLUh9GdQJUgsH3F0DGdPvZi+RLw01qylhgw8A5w9gdpwICBj4B/dyS1GxXVQ/kAAAAASUVORK5CYII=",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAIAAQMAAADOtka5AAAABlBMVEX///8Ka+B+Vga8AAADf0lEQVR42u3dMW7cMBAF0NHARbrkBrmKb6Y9So6iI+wRVLpUgC2UhSylcdZakjP8QxZBkK/GMCA/D+eTK4ouPBzSd6kQIECAAAECBAgQIECAAAECBAgQIECAAAECBAgQIECAQPm6dALH1AnscyewLZ3AunYC13snMFX/Knz4l8jo31Cp4BCZuoawi8xdwCaydAGryNoFLCJbF/BDZO+KUaSWo9ZSrOWotRRrOWotxVqOWkuxlqPWUqzl6APzoxGNwPSIom0efPzusXke7Kc6rGvwCvz1RUREvi6tPVifvjQAy2k6NQHzUysagOm0pJpi/HPP2BjjkVQSHsI96UUYWJM0wsDj526NwJxM6TAwZd0Mxvh509gU41GoJTSEvdCNEHAr5BEClsKMCAFz8nwIA6fOvTfFeL5rbIjxMKqBh7Ab/YCBzUgEBlbzGxC4muWAwGQ2BHwyDXYmUAXJT7yGgd2c1yCwmSsLBFb3WwBY3IIAYHZbAsQ4+KlUKzjQN1jFUrQXtDWEj+3R52VtlBRL0c5RsRTtHBVL0c5RkcXsLkd3kwt8MCuYopmjQmvRWdAKpmguaAVTNCeCgimeNn0QMAHLy42xdOcYiPEAqzKHcAf7YgIrmIwJLLBqADM4O01gAteHGWP51hGO8RC8Lg0UO8PATfBsFE+8nKPic66co+Kzvtya4pNpQB+YRgXmJ/gFrOD9xQC+z1gFG7hrMYEV3DeZwBXcuZnABO4dzSYO2EuIWYHzonuBgB16D3OADXoTdADnLfMNApz33A0CZuh93IlxQA52nArc44oLAOzA2ZYLbMDpmgu4h38LAHinTgVdIymWNg6KL2YjImCT6z5gNZRioT4NpVjokIZSLGSkoRQLvoZSLIxQQykWepwt58EHspmgkcVcOolQbFNv90hjKeYpaSzF/DdoLMU8R42lmOeYxlhLMctJgylmH8waWsyFQSZDyM4d8is5idDq07OSowZTzHLUYIpZm5Ie1FNMk9JoimmOGk0xHaZGPpJLjdbYYs4XrGKbXPuNSqMppo16jhFJMclKwykmOWo4xWSghW3ez2/oSnQOYfCLAAECBAgQIECAAAECBP4OMAKHnGwiAQIECBAgQIAAAQIECBAgQIAAAQIECPxXwMD/gkGAAAECBAgQIECAAAECBAgQIECAAAECBAgQIECAAAECBP5p4DdYLvPSmfpEUQAAAABJRU5ErkJggg==",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADAAQMAAABoEv5EAAAABlBMVEX///8Ka+B+Vga8AAABLklEQVR42u2XQY7DIAxFP1xgjjBX6c3So3GEHoFllyxRxcAsQoxtQOquqmQWkdCL7YeDSOIa1sPDgAEDBgDgvgEtbECNG1DSBuS8AY+yAeGPK7YxgGNMWEQDwjJVBeISFCAtQQbyEiSgLEEE6pi5ce6602yKaKrxtKICAL+LBZYuMKXKdFEgUZgCsbdlAgFCl6z6vcdkVVmcSFVYJQEycxMgCc5Az/GaQGCtFLrX/FC6TUVSqpeqRSArOwJJrYdAVB0gEFTPaJc4uSkogj2HmwAVUL5elhx+HTwB5euVLQV7ZUvluq4DlK/XttfG9tr2Suu17SXiZdOH+gkeHBQG+EHVC566Tpx6jSLUh9GdQJUgsH3F0DGdPvZi+RLw01qylhgw8A5w9gdpwICBj4B/dyS1GxXVQ/kAAAAASUVORK5CYII=",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "maskable"
+  },
+  {
+   "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAIAAQMAAADOtka5AAAABlBMVEX///8Ka+B+Vga8AAADf0lEQVR42u3dMW7cMBAF0NHARbrkBrmKb6Y9So6iI+wRVLpUgC2UhSylcdZakjP8QxZBkK/GMCA/D+eTK4ouPBzSd6kQIECAAAECBAgQIECAAAECBAgQIECAAAECBAgQIECAQPm6dALH1AnscyewLZ3AunYC13snMFX/Knz4l8jo31Cp4BCZuoawi8xdwCaydAGryNoFLCJbF/BDZO+KUaSWo9ZSrOWotRRrOWotxVqOWkuxlqPWUqzl6APzoxGNwPSIom0efPzusXke7Kc6rGvwCvz1RUREvi6tPVifvjQAy2k6NQHzUysagOm0pJpi/HPP2BjjkVQSHsI96UUYWJM0wsDj526NwJxM6TAwZd0Mxvh509gU41GoJTSEvdCNEHAr5BEClsKMCAFz8nwIA6fOvTfFeL5rbIjxMKqBh7Ab/YCBzUgEBlbzGxC4muWAwGQ2BHwyDXYmUAXJT7yGgd2c1yCwmSsLBFb3WwBY3IIAYHZbAsQ4+KlUKzjQN1jFUrQXtDWEj+3R52VtlBRL0c5RsRTtHBVL0c5RkcXsLkd3kwt8MCuYopmjQmvRWdAKpmguaAVTNCeCgimeNn0QMAHLy42xdOcYiPEAqzKHcAf7YgIrmIwJLLBqADM4O01gAteHGWP51hGO8RC8Lg0UO8PATfBsFE+8nKPic66co+Kzvtya4pNpQB+YRgXmJ/gFrOD9xQC+z1gFG7hrMYEV3DeZwBXcuZnABO4dzSYO2EuIWYHzonuBgB16D3OADXoTdADnLfMNApz33A0CZuh93IlxQA52nArc44oLAOzA2ZYLbMDpmgu4h38LAHinTgVdIymWNg6KL2YjImCT6z5gNZRioT4NpVjokIZSLGSkoRQLvoZSLIxQQykWepwt58EHspmgkcVcOolQbFNv90hjKeYpaSzF/DdoLMU8R42lmOeYxlhLMctJgylmH8waWsyFQSZDyM4d8is5idDq07OSowZTzHLUYIpZm5Ie1FNMk9JoimmOGk0xHaZGPpJLjdbYYs4XrGKbXPuNSqMppo16jhFJMclKwykmOWo4xWSghW3ez2/oSnQOYfCLAAECBAgQIECAAAECBP4OMAKHnGwiAQIECBAgQIAAAQIECBAgQIAAAQIECPxXwMD/gkGAAAECBAgQIECAAAECBAgQIECAAAECBAgQIECAAAECBP5p4DdYLvPSmfpEUQAAAABJRU5ErkJggg==",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
 }
-
