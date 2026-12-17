@@ -1,5 +1,5 @@
 // Ouverture instantanée et hors connexion. Changez le numéro à chaque mise en ligne.
-const CACHE='cp-canal-v20';
+const CACHE='cp-canal-v21';
 const SUPA='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
 const PDF='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
 const BASE=['./','index.html','canal-hl.js','logo-org.js',SUPA];
