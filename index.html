@@ -1,9 +1,8 @@
-<!-- ===== CITÉ PORT PREMIUM – étape 1 =====
+<!-- ===== CITÉ PORT PREMIUM – étape 1 (corrigé) =====
      À coller dans index.html, juste avant </body>, APRÈS <script src="canal-hl.js"></script>.
-     Aucun SQL requis. Aucune fonction existante n'est supprimée. -->
+     Prérequis : exécuter notes.sql dans Supabase pour les observations. Aucune donnée existante modifiée. -->
 <style id="premium">
 :root{--red:#d92d3a;--royal:#1f5fe0}
-/* Bandeau */
 header{background:linear-gradient(120deg,var(--navy),var(--royal));color:#fff;padding:10px 14px;border-radius:16px;margin:8px 0 0}
 header b{border-left-color:#ffffff99}header small{font-weight:500;opacity:.85}
 header .l{perspective:500px;border-radius:12px;box-shadow:0 4px 14px #0005}
@@ -13,7 +12,6 @@ header .l img{transform-style:preserve-3d;animation:cpspin 8s ease-in-out infini
 #tick .tk{display:flex;width:max-content;animation:cptk 45s linear infinite}#tick:hover .tk{animation-play-state:paused}
 #tick span{padding:7px 48px}@keyframes cptk{to{transform:translateX(-50%)}}
 @media(prefers-reduced-motion:reduce){header .l img,#tick .tk{animation:none}}
-/* Cartes, boutons, fenêtres */
 .card{border:1px solid var(--line);box-shadow:0 8px 24px -14px #0b2f6b55}
 .k{background-image:linear-gradient(135deg,#ffffff2b,#0000);box-shadow:0 8px 20px -12px #0b2f6b88}
 .btn{box-shadow:0 6px 16px -8px #0b2f6b88;transition:filter .15s,transform .1s}.btn:active{transform:scale(.98)}
@@ -22,17 +20,14 @@ dialog[open]{animation:cpup .25s ease}@keyframes cpup{from{transform:translateY(
 @media(min-width:600px){dialog.big{max-width:760px}}
 .sh{font-size:17px;margin:4px 0 0}
 .red{color:var(--red)}.grn{color:var(--green)}
-/* Statuts */
 .st{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11.5px;font-weight:700;white-space:nowrap;color:#fff}
 .st.ok{background:var(--green)}.st.part{background:var(--orange)}.st.late{background:var(--red)}.st.unpaid{background:#9b1c28}
 .st.susp{background:var(--mut)}.st.fut{background:var(--royal)}.st.none{background:var(--line);color:var(--mut)}
-/* Répertoire */
 .mhead{display:grid;gap:0}@media(min-width:600px){.mhead{grid-template-columns:2fr 1fr;gap:8px}}
 .mcard{border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0}
 .mmain{flex:1 1 220px;cursor:pointer;padding:6px 6px;border-radius:10px}.mmain:hover{background:var(--bg)}
 .mmain small{display:block;color:var(--mut)}.mtop{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .macts{display:flex;gap:6px}
-/* Fiche */
 .fh{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.fh h2{margin:0}.fh small{color:var(--mut)}
 .fk{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
 .fk div{background:var(--bg);border-radius:10px;padding:8px;text-align:center}.fk b{display:block;font-size:15px}.fk small{color:var(--mut);font-size:11px}
@@ -54,7 +49,6 @@ let mq='',mf='',ms='az',mlim=40,pm=null,pmP=null,FS={};
 
 /* ---------- Données dérivées ---------- */
 const paidMap=()=>{if(pmP!==P){pmP=P;pm=new Map();for(const p of live())pm.set(String(p.house_id),(pm.get(String(p.house_id))||0)+p.amount)}return pm};
-// à jour : rien dû · en retard : solde dû mais déjà payé en partie · impayé : solde dû, aucun paiement · suspendu : abonnement résilié
 const hs=h=>!h.active?'susp':!due(h)?'ok':(paidMap().get(String(h.id))||0)>0?'late':'unpaid';
 const SL={ok:['À jour','ok'],late:['En retard','late'],unpaid:['Impayé','unpaid'],susp:['Suspendu','susp']};
 const cache=new WeakMap();
@@ -83,6 +77,7 @@ const agentDash=()=>{
 /* ---------- Fiche individuelle ---------- */
 const tl=n=>n?`<a href="tel:${esc(String(n).replace(/[^\d+]/g,''))}">${esc(n)}</a>`:'—';
 const ym=()=>new Date().toISOString().slice(0,7);
+// Affichage uniquement : les paiements sont imputés sur les mois les plus anciens (même règle que moisDe). Rien n'est écrit en base.
 function calc(){
  const h=FS.h,dues=(FS.dues||[]).filter(x=>x.month).sort((a,b)=>a.month.localeCompare(b.month));
  let paid=sum(live().filter(p=>String(p.house_id)==String(h.id)));
@@ -91,6 +86,7 @@ function calc(){
 const mstat=x=>!x?['—','none']:!x.reste?['PAYÉ','ok']:x.pay>0?['PARTIEL','part']:x.m>ym()?['NON ÉCHU','fut']:x.m==ym()?['EN RETARD','late']:['IMPAYÉ','unpaid'];
 const yearRows=all=>MOIS.map((n,i)=>{const x=all.find(a=>a.m==FS.year+'-'+pad(i+1));return{n,x,s:mstat(x)}});
 const secA=()=>{const h=FS.h;return `<dl class="dl"><dt>Référence</dt><dd>${esc(h.code||String(h.id).slice(0,8))}</dd><dt>Propriétaire</dt><dd>${esc(h.owner_name||'—')}</dd><dt>Occupant</dt><dd>${esc(h.occupant_name||'—')}</dd><dt>Payeur</dt><dd>${esc(h.payer||h.name)}${h.payer_code?' ('+esc(h.payer_code)+')':''}</dd><dt>Téléphone</dt><dd>${tl(h.phone)}</dd><dt>Téléphone 2</dt><dd>${tl(h.phone2)}</dd><dt>Adresse</dt><dd>${esc(h.address||'—')}</dd><dt>Quartier</dt><dd>${esc(h.district||'—')}</dd><dt>Inscription</dt><dd>${h.created_at?new Date(h.created_at).toLocaleDateString('fr-FR'):'—'}</dd><dt>Mensualité</dt><dd>${F(h.fee)}</dd><dt>Recouvreur</dt><dd>${esc(who(h.agent_id))}</dd></dl>`+(admin()?`<div class="chips" style="margin-top:12px">${btn('house',h.id,'Modifier cette maison')}</div>`:'')};
+const sum2=(l,k)=>l.reduce((t,x)=>t+x[k],0);
 const secB=()=>{
  if(!FS.loaded)return '<p>Chargement…</p>';
  const all=calc(),ya=all.filter(a=>a.m.startsWith(String(FS.year))),yrs=[...new Set([new Date().getFullYear(),...all.map(a=>+a.m.slice(0,4))])].sort((a,b)=>b-a),rows=yearRows(all);
@@ -98,12 +94,11 @@ const secB=()=>{
  return `<select id="fy" aria-label="Année">${yrs.map(y=>`<option ${y==FS.year?'selected':''}>${y}</option>`).join('')}</select>`
  +`<div class="tbw"><table class="tb"><tr><th>Mois</th><th>Attendu</th><th>Payé</th><th>Reste</th><th>Statut</th></tr>${rows.map(({n,x,s})=>`<tr><td>${n}</td><td>${x?F(x.att):'—'}</td><td>${x?F(x.pay):'—'}</td><td>${x?F(x.reste):'—'}</td><td><span class="st ${s[1]}">${s[0]}</span></td></tr>`).join('')}</table></div>`
  +kpi([[F(att),'Attendu '+FS.year,'navy'],[F(pay),'Encaissé','green'],[F(arr),'Arriérés échus','red'],[(att?Math.round(pay/att*100):0)+' %','Taux de recouvrement','violet'],[pd,'Mois payés','green'],[rt,'Mois en retard','orange']])
- +`<button class="btn b" data-fexp="1">Exporter l’année (Excel/CSV)</button>`};
-const sum2=(l,k)=>l.reduce((t,x)=>t+x[k],0);
+ +`<small>Répartition indicative : les paiements sont imputés aux mois les plus anciens.</small><button class="btn b" data-fexp="1">Exporter l’année (Excel)</button>`};
 const diff=v=>{const o=v.old_values||{},n=v.new_values||{};const k=[...new Set([...Object.keys(o),...Object.keys(n)])];return k.map(c=>`${esc(c)} : ${esc(JSON.stringify(o[c]??'—'))} → ${esc(JSON.stringify(n[c]??'—'))}`).join('<br>')};
 const secC=()=>{
  if(!FS.loaded)return '<p>Chargement…</p>';
- if(!FS.inv)return '<p>Les factures ne sont pas accessibles pour cette maison.</p>';
+ if(!FS.inv)return '<p>Les factures ne sont pas encore activées.</p>';
  if(!FS.inv.length)return '<p>Aucune facture pour cette maison.</p>';
  return FS.inv.map(i=>{const n=/-V\d+$/.test(i.number||'')?i.number:(i.number||'FACT')+'-V'+pad(i.version||1),tot=i.total??((i.base_amount||0)+(i.extra_fees||0)),vs=FS.ver[i.id];
   return row(n,`${i.month?nomMois(i.month.slice(0,7)):''}${i.due_date?' · échéance '+new Date(i.due_date).toLocaleDateString('fr-FR'):''}${i.status?' · '+esc(i.status):''}<br>Base ${F(i.base_amount||0)} + frais ${F(i.extra_fees||0)}`,`<em>${F(tot)}</em><button class="mini" data-fver="${i.id}">Versions</button>`)
@@ -118,7 +113,7 @@ const secE=()=>{const l=P.filter(p=>String(p.house_id)==String(FS.h.id));
  return `<small>${l.length} opération(s) · total valide ${F(sum(l.filter(p=>!p.cancelled_at)))}</small>`+(l.map(payRow).join('')||'<p>Aucun paiement enregistré.</p>')};
 const secF=()=>{const h=FS.h;
  return `<p>${h.phone?link('tel:'+esc(h.phone),'Appeler '+esc(h.phone))+link(esc(wa(h.phone,'Bonjour '+(h.payer||h.name))),'WhatsApp'):''}${h.phone2?link('tel:'+esc(h.phone2),'Appeler '+esc(h.phone2)):''}</p><h2 style="margin-top:12px">Observations</h2>`
- +(FS.loaded?(FS.notes||[]).map(n=>row(esc(n.body),new Date(n.created_at).toLocaleString('fr-FR')+' · '+esc(who(n.author_id)))).join('')||'<p>Aucune observation.</p>':'<p>Chargement…</p>')
+ +(FS.loaded?(FS.notes||[]).map(n=>row(n.body,new Date(n.created_at).toLocaleString('fr-FR')+' · '+esc(who(n.author_id)))).join('')||'<p>Aucune observation.</p>':'<p>Chargement…</p>')
  +'<textarea id="fnote" rows="2" maxlength="500" placeholder="Ajouter une observation (promesse de paiement, visite, remarque…)"></textarea><button class="btn b" data-fnote="1">Enregistrer l’observation</button>'};
 const SEC=[['Infos',secA],['Paiements',secB],['Factures',secC],['Retards',secD],['Historique',secE],['Contacts',secF]];
 function draw(){
@@ -142,7 +137,8 @@ async function fiche(id){
 }
 async function addNote(b){
  const t=$('fnote'),body=t.value.trim();if(body.length<2)return toast('Écrivez une observation.');
- const o={house_id:FS.h.id,kind:'note',body,author_id:me.id};if(me.org_id)o.org_id=me.org_id;
+ if(String(FS.h.id).startsWith('hl-'))return toast('Synchronisez d’abord cette maison.');
+ const o={house_id:FS.h.id,kind:'note',body};
  b.disabled=true;const {data,error}=await db.from('canal_house_notes').insert(o).select();b.disabled=false;
  if(error)return toast('Enregistrement impossible : '+error.message);
  FS.notes=[...(data||[]),...(FS.notes||[])];draw();toast('Observation ajoutée');
@@ -151,9 +147,13 @@ async function versions(id){
  const {data,error}=await db.from('canal_invoice_versions').select('*').eq('invoice_id',id).order('version');
  if(error)return toast(error.message);FS.ver[id]=data;draw();
 }
-function exporter(){
- const all=calc(),rows=[['Mois','Attendu','Payé','Reste','Statut'],...yearRows(all).map(({n,x,s})=>[n+' '+FS.year,x?.att??'',x?.pay??'',x?.reste??'',s[0]])];
- saveBlob(new Blob(['\ufeff'+rows.map(r=>r.join(';')).join('\n')],{type:'text/csv'}),`maison-${FS.h.code||String(FS.h.id).slice(0,8)}-${FS.year}.csv`);
+const jsx=()=>window.XLSX?Promise.resolve():new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=ko;document.head.append(s)});
+async function exporter(){
+ const rows=[['Mois','Attendu','Payé','Reste','Statut'],...yearRows(calc()).map(({n,x,s})=>[n+' '+FS.year,x?x.att:'',x?x.pay:'',x?x.reste:'',s[0]])],
+  nom=`maison-${FS.h.code||String(FS.h.id).slice(0,8)}-${FS.year}`;
+ try{await jsx();const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),String(FS.year));XLSX.writeFile(wb,nom+'.xlsx')}
+ catch(_){const cell=x=>'"'+String(x??'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
+  saveBlob(new Blob(['\ufeff'+rows.map(r=>r.map(cell).join(';')).join('\n')],{type:'text/csv'}),nom+'.csv');toast('Excel indisponible : CSV téléchargé.')}
 }
 
 /* ---------- Bandeau défilant ---------- */
