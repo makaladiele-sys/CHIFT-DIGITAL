@@ -430,7 +430,7 @@ document.addEventListener('click',async e=>{
  else if(d.pwd){const pw=$('np').value;if(pw.length<8)return toast('8 caractères au minimum.');const {error}=await db.auth.updateUser({password:pw});toast(error?error.message:'Mot de passe modifié')}
  else if(d.csv)csv();
  else if(d.out){await db.auth.signOut();try{await db.removeAllChannels()}catch(_){}chn=null;tab=0;flt=0;q='';U=[];H=[];P=[];D=[];M=[];DIR=[];S={};L=[];chat=null;draft='';rc={};dueC=null;document.title='CITÉ PORT – Réseau canal';login()}
- else if(d.reload)load();
+ else if(d.reload)actualiser(b);
  else if(d.tab){if(+d.tab==5&&tab==5)chat=null;tab=+d.tab;render();scrollTo(0,0);if(navigator.onLine)refresh()}
  else if(d.ptab){ptab=+d.ptab;render()}
  else if(d.dmore){dlim+=60;$('dlist').innerHTML=dlist()}
@@ -452,6 +452,13 @@ document.addEventListener('click',async e=>{
  else if(d.close)$('dlg').close();
  else if(d.ok){b.disabled=true;await save();b.disabled=false}
 });
+async function actualiser(b){
+ if(!navigator.onLine)return toast('Pas de connexion Internet : actualisation impossible.');
+ const t=b.textContent;b.disabled=true;b.textContent='Actualisation…';
+ try{document.activeElement?.blur?.();await load();if(!$('dlg').open&&me&&me.active)render();toast('Données actualisées à '+hm(new Date()))}
+ catch(e){toast('Échec de l’actualisation : '+(e.message||e))}
+ finally{b.disabled=false;b.textContent=t}
+}
 function csv(){
  if(SUPABASE_URL=='demo')return toast('Export disponible dans la version réelle.');
  const cell=x=>'"'+String(x??'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
