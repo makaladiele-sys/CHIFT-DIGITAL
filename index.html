@@ -300,7 +300,7 @@ function dash(){
  const lv=live(),isA=x=>['ADMIN','SUPER_ADMIN'].includes(U.find(u=>u.id==x)?.role),byA=lv.filter(p=>isA(p.agent_id)),byG=lv.filter(p=>!isA(p.agent_id)),nu=unread();
  return kpi([[F(sum(lv)),'Total recouvré','green'],[lv.length,'Recouvrements effectués','blue'],...(admin()?[[F(sum(byA)),'Par l’administrateur · '+byA.length+' op.','violet'],[F(sum(byG)),'Par les agents · '+byG.length+' op.','orange']]:[]),[nu,'Messages non lus','navy']])
   +(nu?card('Messages','<p>Vous avez '+nu+' message(s) non lu(s).</p><button class="btn b" data-tab="5">Ouvrir la messagerie</button>'):'')
-  +card('Dernières opérations',lv.slice(0,5).map(p=>row(H.find(h=>h.id==p.house_id)?.name||'Maison réattribuée',`${new Date(p.paid_at).toLocaleString('fr-FR')} · ${esc(p.method)} · ${esc(who(p.agent_id))}`,`<em>${F(p.amount)}</em>`+btn('receipt',p.id,'Reçu'))).join(''));
+  +card('Dernières opérations',lv.filter((s=>p=>s.has(String(p.house_id)))(new Set(houses().map(x=>String(x.id))))).slice(0,5).map(p=>row(H.find(h=>h.id==p.house_id)?.name||'Maison réattribuée',`${new Date(p.paid_at).toLocaleString('fr-FR')} · ${esc(p.method)} · ${esc(who(p.agent_id))}`,`<em>${F(p.amount)}</em>`+btn('receipt',p.id,'Reçu'))).join(''));
 }
 
 // ===== Historique des recouvrements =====
