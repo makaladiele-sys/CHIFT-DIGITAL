@@ -70,13 +70,33 @@ async function synchroniser(){
 
 // ---------- Console de la plateforme (propriétaire du SaaS) ----------
 let ORGS=[];
+async function detailsOrg(id){
+  const o=ORGS.find(x=>x.id==id);
+  if(!o)return;
+  $('main').innerHTML=card('Chargement de '+esc(o.name),'<p>Récupération des utilisateurs et de l’activité…</p>');
+  const r=await db.rpc('canal_platform_org_details',{p_org:id});
+  if(r.error){$('main').innerHTML=card('Erreur',esc(r.error.message)+'<button class="btn b" data-po="back">Retour</button>');return}
+  const d=r.data||{},org=d.organization||{},users=d.users||[],activity=d.activity||[];
+  const date=x=>x?new Date(x).toLocaleString('fr-FR'):'—';
+  const val=x=>esc(x==null||x===''?'—':String(x));
+  const us=users.map(u=>row(val(u.name),`${val(u.email)} · ${val(u.phone)}<br>${val(u.role)} · ${u.active?'🟢 Actif':'🔴 Inactif'}<br>Créé : ${date(u.created_at)}${u.deleted_at?'<br>Supprimé : '+date(u.deleted_at):''}`)).join('')||'<p>Aucun utilisateur enregistré.</p>';
+  const logs=activity.map(a=>row(val(a.action),`${date(a.at)} · ${val(a.entity)} · ${val(a.user_id)}<br><small>${val(JSON.stringify(a.details||{}))}</small>`)).join('')||'<p>Aucune activité enregistrée.</p>';
+  $('main').innerHTML=card('Entreprise · '+val(org.name),
+    '<p><b>Identifiant :</b> '+val(org.id)+'</p>'+
+    '<p><b>Forfait :</b> '+val(org.plan)+' · <b>Statut :</b> '+val(org.status)+'</p>'+
+    '<p><b>Création :</b> '+date(org.created_at)+'<br><b>Expiration :</b> '+date(org.expires_at)+'</p>'+
+    '<p><b>Utilisateurs :</b> '+users.length+' · <b>Maisons :</b> '+Number(d.houses_count||0)+'</p>'+
+    '<h3>Utilisateurs et coordonnées</h3>'+us+
+    '<h3>Dernières activités (100 maximum)</h3>'+logs+
+    '<button class="btn b" data-po="back">← Retour aux entreprises</button>');
+}
 async function plateforme(){
   const r=await db.rpc('canal_platform_orgs');
   if(r.error){$('main').innerHTML=card('Erreur',esc(r.error.message));return}
   ORGS=r.data||[];$('main').dataset.tab='p';$('nav').hidden=true;$('acct')?.remove();
   const j=d=>d?new Date(d).toLocaleDateString('fr-FR'):'Sans limite',b=(a,id,t)=>`<button class="mini" data-po="${a}" data-id="${id}">${t}</button>`;
   $('main').innerHTML=card('Plateforme · entreprises clientes ('+ORGS.length+')',ORGS.map(o=>row(o.name,`${esc(o.plan)} · ${o.users}/${o.max_users} comptes · ${o.houses} maisons<br>Expire : ${j(o.expires_at)} · ${o.status=='active'?'🟢 Actif':'🔴 Suspendu'}<br>Super admin : ${esc(o.admin_email||'—')}`,
-    b('edit',o.id,'Modifier')+b('ext',o.id,'+12 mois')+b('tog',o.id,o.status=='active'?'Suspendre':'Réactiver')+b('adm',o.id,'Super admin'))).join(''))
+    b('details',o.id,'Détails')+b('edit',o.id,'Modifier')+b('ext',o.id,'+12 mois')+b('tog',o.id,o.status=='active'?'Suspendre':'Réactiver')+b('adm',o.id,'Super admin'))).join(''))
     +'<button class="btn" data-po="new">➕ Nouvelle entreprise</button><button class="btn b" data-reload="1">Actualiser</button><button class="btn b" data-out="1">Se déconnecter</button>';
 }
 async function enregistrerOrg(args){
@@ -86,6 +106,8 @@ async function enregistrerOrg(args){
   await plateforme();toast('Enregistré');
 }
 function po(a,id){
+  if(a=='back')return plateforme();
+  if(a=='details')return detailsOrg(id);
   const o=ORGS.find(x=>x.id==id)||{},base={p_id:id||null,p_name:o.name,p_plan:o.plan,p_max:o.max_users,p_expires:o.expires_at||null,p_status:o.status||'active'};
   if(a=='ext'){const d=new Date(Math.max(Date.parse(o.expires_at)||0,Date.now()));d.setFullYear(d.getFullYear()+1);return enregistrerOrg({...base,p_expires:d.toISOString()})}
   if(a=='tog')return enregistrerOrg({...base,p_status:o.status=='active'?'suspended':'active'});
