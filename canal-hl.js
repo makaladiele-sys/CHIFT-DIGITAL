@@ -45,13 +45,15 @@ async function synchroniser(){
   const {data:{session}}=await db.auth.getSession();
   if(!session&&!uid()){B=null;$('nav').hidden=true;$('acct')?.remove();$('hl')?.remove();return login()}
   if(!session||session.user.id!=qui)return;
-  // Détecter d'abord le compte plateforme : il n'a pas de ligne dans canal_users
+  // La liste blanche plateforme prime sur tout rôle ou profil dans canal_users.
+  // Un compte Super Admin peut aussi posséder une ancienne ligne canal_users :
+  // il doit malgré tout ouvrir la console de gestion des entreprises.
+  const pf=await db.rpc('canal_is_platform');
+  if(pf.error)throw pf.error;
+  if(pf.data){B=null;return plateforme()}
   const u=await all('canal_users');
   if(qui!=owner)return;
   if(!u.find(x=>x.id==qui)){
-    const pf=await db.rpc('canal_is_platform');
-    if(pf.error)throw pf.error;
-    if(pf.data){B=null;return plateforme()}
     throw new Error('Compte non rattaché à une organisation et non autorisé comme Super Admin plateforme.');
   }
   const bill=await db.rpc('canal_bill');if(bill.error)throw bill.error;
