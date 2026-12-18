@@ -45,16 +45,21 @@ async function synchroniser(){
   const {data:{session}}=await db.auth.getSession();
   if(!session&&!uid()){B=null;$('nav').hidden=true;$('acct')?.remove();$('hl')?.remove();return login()}
   if(!session||session.user.id!=qui)return;
+  // Détecter d'abord le compte plateforme : il n'a pas de ligne dans canal_users
+  const u=await all('canal_users');
+  if(qui!=owner)return;
+  if(!u.find(x=>x.id==qui)){
+    const pf=await db.rpc('canal_is_platform');
+    if(pf.error)throw pf.error;
+    if(pf.data){B=null;return plateforme()}
+    throw new Error('Compte non rattaché à une organisation et non autorisé comme Super Admin plateforme.');
+  }
   const bill=await db.rpc('canal_bill');if(bill.error)throw bill.error;
-  const [u,h,p,d,s,dir,org]=await Promise.all([all('canal_users'),all('canal_houses'),all('canal_payments'),all('canal_dues'),
+  const [h,p,d,s,dir,org]=await Promise.all([all('canal_houses'),all('canal_payments'),all('canal_dues'),
     soft(async()=>{const r=await db.from('canal_settings').select('*').limit(1).maybeSingle();if(r.error)throw r.error;return r.data}),
     soft(async()=>{const r=await db.rpc('canal_directory');if(r.error)throw r.error;return r.data}),
     soft(async()=>{const r=await db.rpc('canal_my_org');if(r.error)throw r.error;return r.data})]);
   if(qui!=owner)return;
-  if(!u.find(x=>x.id==qui)){
-    const pf=await soft(async()=>{const r=await db.rpc('canal_is_platform');if(r.error)throw r.error;return r.data});
-    if(pf){B=null;return plateforme()}
-  }
   p.sort((a,b)=>b.paid_at.localeCompare(a.paid_at));
   const snap={U:u,H:h,P:p,D:d,S:s||B?.S||{},DIR:dir||B?.DIR||[],M:B?.M||[],L:B?.L||[],O:org||B?.O||null};
   appliquer(snap);
