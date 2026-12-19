@@ -86,7 +86,12 @@ async function detailsOrg(id){
   const d=r.data||{},org=d.organization||{},users=d.users||[],activity=d.activity||[];
   const date=x=>x?new Date(x).toLocaleString('fr-FR'):'—';
   const val=x=>esc(x==null||x===''?'—':String(x));
-  const us=users.map(u=>row(val(u.name),`${val(u.email)} · ${val(u.phone)}<br>${val(u.role)} · ${u.active?'🟢 Actif':'🔴 Inactif'}<br>Créé : ${date(u.created_at)}${u.deleted_at?'<br>Supprimé : '+date(u.deleted_at):''}`)).join('')||'<p>Aucun utilisateur enregistré.</p>';
+  const us=users.map(u=>{
+    const protectedUser=u.role==='SUPER_ADMIN'||['makaladiele@gmail.com','papemakaladiel@gmail.com'].includes(String(u.email||'').toLowerCase());
+    const action=protectedUser?'<small>Compte protégé</small>':'<button class="mini" data-po="delete-user" data-id="'+u.id+'" data-org="'+id+'" style="border-color:#d33;color:#d33">Supprimer définitivement</button>';
+    const info=val(u.email)+' · '+val(u.phone)+'<br>'+val(u.role)+' · '+(u.active?'🟢 Actif':'🔴 Inactif')+'<br>Créé : '+date(u.created_at)+(u.deleted_at?'<br>Supprimé : '+date(u.deleted_at):'');
+    return row(val(u.name),info,action);
+  }).join('')||'<p>Aucun utilisateur enregistré.</p>';
   const logs=activity.map(a=>row(val(a.action),`${date(a.at)} · ${val(a.entity)} · ${val(a.user_id)}<br><small>${val(JSON.stringify(a.details||{}))}</small>`)).join('')||'<p>Aucune activité enregistrée.</p>';
   $('main').innerHTML=card('Entreprise · '+val(org.name),
     '<p><b>Identifiant :</b> '+val(org.id)+'</p>'+
@@ -97,6 +102,15 @@ async function detailsOrg(id){
     '<h3>Dernières activités (100 maximum)</h3>'+logs+
     '<button class="btn b" data-po="back">← Retour aux entreprises</button>');
 }
+async function supprimerUtilisateurPlateforme(userId,orgId){
+  if(!navigator.onLine)return toast('Connexion Internet requise pour supprimer un compte.');
+  if(!confirm('SUPPRESSION DÉFINITIVE\n\nCe compte sera supprimé de CITÉ PORT et de Supabase Auth. Son adresse e-mail pourra être réutilisée. Les paiements et le journal seront conservés ; les maisons seront désattribuées. Les messages liés à ce compte seront supprimés.\n\nConfirmer cette suppression ?'))return;
+  const r=await db.rpc('canal_platform_delete_user',{p_user:userId,p_org:orgId});
+  if(r.error)return toast('Suppression impossible : '+r.error.message);
+  await detailsOrg(orgId);
+  toast('Compte supprimé définitivement. Adresse e-mail libérée.');
+}
+
 async function plateforme(){
   const r=await db.rpc('canal_platform_orgs');
   if(r.error){$('main').innerHTML=card('Erreur',esc(r.error.message));return}
@@ -314,6 +328,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.addacc)ajouter(b);
+  else if(d.po==='delete-user')supprimerUtilisateurPlateforme(d.id,d.org);
   else if(d.po)po(d.po,d.id);
   else if(d.posave!==undefined)posave(d.posave);
   else if(d.poadm)poadm(d.poadm);
