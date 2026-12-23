@@ -39,9 +39,8 @@ BEGIN
     RAISE EXCEPTION 'Compte introuvable dans cette entreprise';
   END IF;
 
-  IF v_email IN ('makaladiele@gmail.com', 'papemakaladiel@gmail.com')
-     OR v_role = 'SUPER_ADMIN' THEN
-    RAISE EXCEPTION 'Ce compte Super Admin est protégé et ne peut pas être supprimé ici';
+  IF v_email = 'makaladiele@gmail.com' THEN
+    RAISE EXCEPTION 'Le compte principal makaladiele@gmail.com est protégé et ne peut pas être supprimé';
   END IF;
 
   -- Les messages privés du compte sont supprimés.
