@@ -117,7 +117,7 @@ async function plateforme(){
   ORGS=r.data||[];$('main').dataset.tab='p';$('nav').hidden=true;$('acct')?.remove();
   const j=d=>d?new Date(d).toLocaleDateString('fr-FR'):'Sans limite',b=(a,id,t)=>`<button class="mini" data-po="${a}" data-id="${id}">${t}</button>`;
   $('main').innerHTML=card('Plateforme · entreprises clientes ('+ORGS.length+')',ORGS.map(o=>row(o.name,`${esc(o.plan)} · ${o.users}/${o.max_users} comptes · ${o.houses} maisons<br>Expire : ${j(o.expires_at)} · ${o.status=='active'?'🟢 Actif':'🔴 Suspendu'}<br>Super admin : ${esc(o.admin_email||'—')}`,
-    b('details',o.id,'Détails')+b('edit',o.id,'Modifier')+b('ext',o.id,'+12 mois')+b('tog',o.id,o.status=='active'?'Suspendre':'Réactiver')+b('adm',o.id,'Super admin'))).join(''))
+    b('details',o.id,'Détails')+b('edit',o.id,'Modifier')+b('renew',o.id,'Renouveler')+b('tog',o.id,o.status=='active'?'Suspendre':'Réactiver')+b('adm',o.id,'Super admin'))).join(''))
     +'<button class="btn" data-po="new">➕ Nouvelle entreprise</button><button class="btn b" data-reload="1">Actualiser</button><button class="btn b" data-out="1">Se déconnecter</button>';
 }
 async function enregistrerOrg(args){
@@ -130,12 +130,22 @@ function po(a,id){
   if(a=='back')return plateforme();
   if(a=='details')return detailsOrg(id);
   const o=ORGS.find(x=>x.id==id)||{},base={p_id:id||null,p_name:o.name,p_plan:o.plan,p_max:o.max_users,p_expires:o.expires_at||null,p_status:o.status||'active'};
-  if(a=='ext'){const d=new Date(Math.max(Date.parse(o.expires_at)||0,Date.now()));d.setFullYear(d.getFullYear()+1);return enregistrerOrg({...base,p_expires:d.toISOString()})}
+  if(a=='renew'){
+    const actuel=['standard','pro','entreprise'].includes(o.plan)?o.plan:'standard';
+    $('dlg').innerHTML=`<h2>Renouveler ${esc(o.name)}</h2><small>Expiration actuelle : ${o.expires_at?new Date(o.expires_at).toLocaleDateString('fr-FR'):'sans limite'}</small><label for="rd">Durée payée</label><select id="rd"><option value="1">1 mois</option><option value="3">3 mois</option><option value="6">6 mois</option><option value="12" selected>12 mois</option></select><label for="rp">Formule</label><select id="rp">${['standard','pro','entreprise'].map(p=>`<option value="${p}" ${p==actuel?'selected':''}>${p[0].toUpperCase()+p.slice(1)}</option>`).join('')}</select><button class="btn" data-porenew="${id}">Valider le renouvellement</button><button class="btn b" data-close="1">Retour</button>`;
+    return $('dlg').showModal();
+  }
   if(a=='tog')return enregistrerOrg({...base,p_status:o.status=='active'?'suspended':'active'});
   if(a=='adm'){$('dlg').innerHTML=`<h2>Super admin de ${esc(o.name)}</h2><input id="pae" type="email" placeholder="E-mail du compte" autocomplete="off"><small>Créez d’abord ce compte dans Supabase > Authentication > Add user (e-mail + mot de passe), puis saisissez son e-mail ici.</small><button class="btn" data-poadm="${id}">Valider</button><button class="btn b" data-close="1">Retour</button>`;return $('dlg').showModal()}
   const plans=['standard','pro','entreprise'].map(p=>`<option ${o.plan==p?'selected':''} value="${p}">${p[0].toUpperCase()+p.slice(1)}</option>`).join('');
   $('dlg').innerHTML=`<h2>${a=='new'?'Nouvelle entreprise':'Modifier l’entreprise'}</h2><input id="pn" placeholder="Nom de l’entreprise" maxlength="80" value="${esc(o.name)}"><label for="pp">Formule</label><select id="pp">${plans}</select><label for="pm">Nombre maximum de comptes (hors super admin)</label><input id="pm" type="number" min="1" value="${o.max_users||3}"><label for="pe">Fin d’abonnement</label><input id="pe" type="date" value="${o.expires_at?o.expires_at.slice(0,10):new Date(Date.now()+365*864e5).toISOString().slice(0,10)}"><button class="btn" data-posave="${id||''}">Enregistrer</button><button class="btn b" data-close="1">Retour</button>`;
   $('dlg').showModal();
+}
+async function porenew(id){
+  const o=ORGS.find(x=>x.id==id);if(!o)return;
+  // La nouvelle période part de l'expiration actuelle, ou d'aujourd'hui si elle est dépassée.
+  const d=new Date(Math.max(Date.parse(o.expires_at)||0,Date.now()));d.setMonth(d.getMonth()+Number($('rd').value));
+  await enregistrerOrg({p_id:id,p_name:o.name,p_plan:$('rp').value,p_max:o.max_users,p_expires:d.toISOString(),p_status:'active'});
 }
 async function posave(id){
   const o=ORGS.find(x=>x.id==id)||{},e=$('pe').value;
@@ -332,6 +342,7 @@ document.addEventListener('click',async e=>{
   else if(d.po)po(d.po,d.id);
   else if(d.posave!==undefined)posave(d.posave);
   else if(d.poadm)poadm(d.poadm);
+  else if(d.porenew)porenew(d.porenew);
   else if(d.out){
     // Déconnexion : les e-mails restent, les sessions et les données en cache sont effacées
     ecrire(lire().map(({email,name,role})=>({email,name,role})));
