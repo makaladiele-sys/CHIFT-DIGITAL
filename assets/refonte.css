@@ -180,3 +180,47 @@ dialog{border:1px solid #e0e8f4;border-radius:20px 20px 0 0;box-shadow:0 -12px 4
  #dlg h2{font-size:18px}
 }
 @media(prefers-reduced-motion:reduce){#main{animation:none}}
+
+
+/* Respect du thème sombre déjà géré par l’application */
+:root[data-theme="dark"] body,
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) body{background:radial-gradient(ellipse at 82% 0%,rgba(30,111,220,.12),transparent 34%),var(--bg);color:var(--ink)}
+}
+:root[data-theme="dark"] .card,
+:root[data-theme="dark"] #dlg,
+:root[data-theme="dark"] .mini,
+:root[data-theme="dark"] input,
+:root[data-theme="dark"] select,
+:root[data-theme="dark"] textarea{background:#10284d;color:#e8f0ff;border-color:#29466f}
+:root[data-theme="dark"] .card h2,
+:root[data-theme="dark"] .row b,
+:root[data-theme="dark"] .row em,
+:root[data-theme="dark"] #dlg p b{color:#edf4ff}
+:root[data-theme="dark"] .chips{background:#0b1e3b}
+:root[data-theme="dark"] .chips .mini.on{background:#1769c7;color:#fff}
+:root[data-theme="dark"] .row{border-color:#203c64}
+:root[data-theme="dark"] .row .mini[data-act="receipt"]{background:#102e55;color:#b9d7ff;border-color:#315987}
+:root[data-theme="dark"] .row .mini[data-act="cancel"],
+:root[data-theme="dark"] button[data-delu],
+:root[data-theme="dark"] button[data-delh]{background:#3b202b;color:#ffb9c0;border-color:#71404b}
+:root[data-theme="dark"] #main .card .row:focus-within{background:#132e54}
+:root[data-theme="dark"] #main .thread{background:#0a1c37;border-color:#203c64}
+:root[data-theme="dark"] .bub.you{background:#1b365d;color:#edf4ff}
+:root[data-theme="dark"] nav:not([style*="display: none"]){background:#0e2346;border-color:#203c64}
+@media(prefers-color-scheme:dark){
+ :root:not([data-theme="light"]):not([data-theme="dark"]) .card,
+ :root:not([data-theme="light"]):not([data-theme="dark"]) #dlg,
+ :root:not([data-theme="light"]):not([data-theme="dark"]) .mini,
+ :root:not([data-theme="light"]):not([data-theme="dark"]) input,
+ :root:not([data-theme="light"]):not([data-theme="dark"]) select,
+ :root:not([data-theme="light"]):not([data-theme="dark"]) textarea{background:#10284d;color:#e8f0ff;border-color:#29466f}
+ :root:not([data-theme="light"]):not([data-theme="dark"]) .card h2,
+ :root:not([data-theme="light"]):not([data-theme="dark"]) .row b,
+ :root:not([data-theme="light"]):not([data-theme="dark"]) .row em{color:#edf4ff}
+ :root:not([data-theme="light"]):not([data-theme="dark"]) .chips{background:#0b1e3b}
+ :root:not([data-theme="light"]):not([data-theme="dark"]) .chips .mini.on{background:#1769c7;color:#fff}
+ :root:not([data-theme="light"]):not([data-theme="dark"]) .row{border-color:#203c64}
+ :root:not([data-theme="light"]):not([data-theme="dark"]) #main .thread{background:#0a1c37;border-color:#203c64}
+ :root:not([data-theme="light"]):not([data-theme="dark"]) .bub.you{background:#1b365d;color:#edf4ff}
+}
