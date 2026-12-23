@@ -93,14 +93,14 @@ async function detailsOrg(id){
     return row(val(u.name),info,action);
   }).join('')||'<p>Aucun utilisateur enregistré.</p>';
   const logs=activity.map(a=>row(val(a.action),`${date(a.at)} · ${val(a.entity)} · ${val(a.user_id)}<br><small>${val(JSON.stringify(a.details||{}))}</small>`)).join('')||'<p>Aucune activité enregistrée.</p>';
-  $('main').innerHTML=card('Entreprise · '+val(org.name),
+  pfVue='ent';pfCadre(card('Entreprise · '+val(org.name),
     '<p><b>Identifiant :</b> '+val(org.id)+'</p>'+
     '<p><b>Forfait :</b> '+val(org.plan)+' · <b>Statut :</b> '+val(org.status)+'</p>'+
     '<p><b>Création :</b> '+date(org.created_at)+'<br><b>Expiration :</b> '+date(org.expires_at)+'</p>'+
     '<p><b>Utilisateurs :</b> '+users.length+' · <b>Maisons :</b> '+Number(d.houses_count||0)+'</p>'+
     '<h3>Utilisateurs et coordonnées</h3>'+us+
     '<h3>Dernières activités (100 maximum)</h3>'+logs+
-    '<button class="btn b" data-po="back">← Retour aux entreprises</button>');
+    '<button class="btn b" data-po="back">← Retour aux entreprises</button>'),val(org.name));
 }
 async function supprimerUtilisateurPlateforme(userId,orgId){
   if(!navigator.onLine)return toast('Connexion Internet requise pour supprimer un compte.');
@@ -111,14 +111,94 @@ async function supprimerUtilisateurPlateforme(userId,orgId){
   toast('Compte supprimé définitivement. Adresse e-mail libérée.');
 }
 
+// Interface Super Admin : menu à gauche, chiffres clés, cartes entreprises
+let pfVue='ent',pfFlt='all',pfQ='';
+const pfIco=p=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg>`;
+const PFI={ent:'M4 21V4h9v17M13 9h7v12M2 21h20M7 8h3M7 12h3M7 16h3',abo:'M3 6h18v12H3zM3 10h18',usr:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M2 21a7 7 0 0 1 14 0M16 3a4 4 0 0 1 0 8M18 14a7 7 0 0 1 4 7',jou:'M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01',ok:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M8 12l3 3 5-6',mai:'M3 11l9-8 9 8M5 10v11h14V10'};
+const pfTitres={ent:['Entreprises','Entreprises clientes','Gérez les accès et les abonnements'],abo:['Abonnements','Abonnements','Suivez les dates de fin'],usr:['Utilisateurs','Utilisateurs','Tous les comptes des entreprises'],jou:['Journal','Journal','Les dernières actions']};
+const pfJour=d=>d?new Date(d).toLocaleDateString('fr-FR'):'Sans limite';
+const pfReste=o=>o.expires_at?Math.ceil((Date.parse(o.expires_at)-Date.now())/864e5):null;
+const pfEtat=o=>{const r=pfReste(o);return o.status!='active'?['sus','Suspendu']:r!=null&&r<=0?['sus','Expiré']:r!=null&&r<=30?['bientot','Expire bientôt']:['act','Actif']};
+const pfBtn=(a,id,t,c='')=>`<button class="pf-b ${c}" data-po="${a}" data-id="${id}">${t}</button>`;
+(()=>{const s=document.createElement('style');s.textContent=`
+body:has(#pfc){background:#f6f8fb;color:#12213f;padding:0;color-scheme:light}
+body:has(#pfc) .wrap{max-width:none;padding:0}body:has(#pfc) header{display:none}body:has(#pfc) main{columns:auto;display:block;padding:0}
+#pfc{display:flex;min-height:100vh}
+.pf-side{width:232px;flex:none;background:#0a1f44;color:#fff;padding:24px 16px;display:flex;flex-direction:column;gap:8px;position:sticky;top:0;height:100vh}
+.pf-logo{display:flex;align-items:center;gap:12px;font-weight:800;font-size:17px;margin:0 8px 24px}.pf-logo i{font-style:normal;background:#1673ee;border-radius:10px;padding:8px 10px}
+.pf-side nav{position:static;display:flex;flex-direction:column;gap:6px;background:none;border:0;padding:0}
+.pf-side nav button{display:flex;align-items:center;gap:10px;max-width:none;flex:none;padding:11px 14px;border-radius:10px;color:#c9d6ee;font-size:14px;font-weight:600}
+.pf-side nav button.on{background:#1673ee;color:#fff}
+.pf-foot{margin-top:auto;border-top:1px solid #ffffff22;padding:16px 8px 0;font-size:13px}.pf-foot button{color:#c9d6ee;padding:4px 0}
+.pf-main{flex:1;min-width:0;padding:32px 34px}
+.pf-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:22px}.pf-top h1{font-size:27px}.pf-top p,.pf-mut{color:#64748b;font-size:13px}
+.pf-b{padding:10px 15px;border:1px solid #dde5f0;border-radius:10px;background:#fff;color:#12213f;font-weight:600;font-size:13px}
+.pf-b.p{background:#1673ee;border-color:#1673ee;color:#fff}.pf-b.d{color:#d92d3a;border-color:#f3b9be}.pf-b.on{background:#0a1f44;border-color:#0a1f44;color:#fff}
+.pf-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px}
+.pf-box{background:#fff;border:1px solid #e3e9f2;border-radius:14px}
+.pf-stat{display:flex;align-items:center;gap:14px;padding:16px}.pf-stat b{display:block;font-size:22px}.pf-stat span{color:#64748b;font-size:13px}
+.pf-stat i{display:grid;place-items:center;width:44px;height:44px;border-radius:10px;background:#e8f1fd;color:#1673ee}
+.pf-stat:nth-child(2) i{background:#e4f6ec;color:#0f8a4f}.pf-stat:nth-child(3) i{background:#eeeafd;color:#6c4fe0}.pf-stat:nth-child(4) i{background:#fdf1e0;color:#c97a06}
+.pf-tools{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+body:has(#pfc) #pfq{width:min(380px,100%);margin:0;background:#fff;color:#12213f;border-color:#dde5f0}
+.pf-chips{display:flex;gap:8px;flex-wrap:wrap}
+.pf-org{display:grid;grid-template-columns:52px 1fr auto 250px;gap:16px;padding:20px;margin-bottom:14px;align-items:center}
+.pf-av{width:50px;height:50px;border-radius:12px;background:#1673ee;color:#fff;display:grid;place-items:center;font-weight:800;align-self:start}
+.pf-org:nth-child(even) .pf-av{background:#7156e8}
+.pf-tag{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:2px 9px;margin-left:8px;background:#e4f6ec;color:#0f8a4f}
+.pf-tag.bientot{background:#fdf1e0;color:#a15f00}.pf-tag.sus{background:#fde8ea;color:#c1222f}
+.pf-plan{display:block;color:#1673ee;font-size:11px;font-weight:800;text-transform:uppercase;margin-top:3px}
+.pf-nums{display:flex;gap:28px}.pf-nums b{display:block;font-size:20px}
+.pf-bar{height:6px;background:#e8eef6;border-radius:9px;margin:8px 0;overflow:hidden}.pf-bar i{display:block;height:100%;background:#1673ee}
+.pf-act{grid-column:2/-1;display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid #edf1f7;padding-top:14px;align-items:center}
+.pf-act details{position:relative}.pf-act summary{list-style:none;cursor:pointer}.pf-menu{position:absolute;z-index:5;top:110%;left:0;display:grid;gap:4px;padding:6px;width:190px;box-shadow:0 8px 24px #0a1f4426}
+.pf-act .d{margin-left:auto}
+.pf-line{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 18px;border-bottom:1px solid #edf1f7;overflow-wrap:anywhere}
+@media(max-width:900px){#pfc{display:block}.pf-side{width:auto;height:auto;position:static;padding:14px}.pf-logo{margin:0 0 6px}.pf-side nav{flex-direction:row;overflow-x:auto}.pf-foot{display:flex;justify-content:space-between;padding-top:8px}
+.pf-main{padding:18px 12px}.pf-stats{grid-template-columns:1fr 1fr;gap:10px}.pf-org{grid-template-columns:50px 1fr}.pf-nums,.pf-sub{grid-column:1/-1}.pf-act{grid-column:1/-1}}`;
+document.head.append(s)})();
+
+function pfCadre(corps,titre){
+  const [,h,sous]=pfTitres[pfVue];$('nav').hidden=true;$('acct')?.remove();$('main').dataset.tab='p';
+  $('main').innerHTML=`<div id="pfc"><aside class="pf-side"><div class="pf-logo"><i>RC</i>Réseau canal</div><nav>${Object.entries(pfTitres).map(([k,v])=>`<button class="${k==pfVue?'on':''}" data-po="vue" data-id="${k}">${pfIco(PFI[k])}${v[0]}</button>`).join('')}</nav><div class="pf-foot"><b>Super Admin plateforme</b><br><button data-out="1">Se déconnecter</button></div></aside>
+  <div class="pf-main"><div class="pf-top"><div><h1>${titre||h}</h1><p>${sous}</p></div>${pfVue=='ent'?pfBtn('new','','+ Nouvelle entreprise','p'):''}</div>${corps}</div></div>`;
+}
+function pfListe(){
+  const t=pfQ.toLowerCase();
+  const l=ORGS.filter(o=>(pfFlt=='all'||pfEtat(o)[0]==pfFlt)&&`${o.name} ${o.admin_email||''}`.toLowerCase().includes(t));
+  return l.map(o=>{const [c,e]=pfEtat(o),r=pfReste(o),vide=!Number(o.users)&&!Number(o.houses);
+    const reste=r==null?'Aucune date de fin':r<=0?'Abonnement terminé':r>730?`Environ ${Math.round(r/365)} ans restants`:r>60?`${Math.round(r/30.4)} mois restants`:`${r} jour(s) restant(s)`;
+    return `<article class="pf-box pf-org"><div class="pf-av">${esc(o.name.split(/\s+/).filter(Boolean).slice(0,2).map(m=>m[0]).join('').toUpperCase())}</div>
+    <div><b>${esc(o.name)}</b><span class="pf-tag ${c}">${e}</span><div class="pf-mut">${esc(o.admin_email||'Aucun super admin')}</div><span class="pf-plan">${esc(o.plan)}</span></div>
+    <div class="pf-nums"><div><b>${Number(o.users)}<span class="pf-mut">/${Number(o.max_users)}</span></b><span class="pf-mut">comptes</span></div><div><b>${Number(o.houses)}</b><span class="pf-mut">maisons</span></div></div>
+    <div class="pf-sub"><div class="pf-mut">Abonnement jusqu’au <b>${pfJour(o.expires_at)}</b></div><div class="pf-bar"><i style="width:${r==null?100:Math.max(0,Math.min(100,r/3.65))}%"></i></div><div class="pf-mut">${reste}</div></div>
+    <div class="pf-act">${pfBtn('renew',o.id,'Renouveler','p')}${pfBtn('details',o.id,'Détails')}<details><summary class="pf-b" aria-label="Autres actions">•••</summary><div class="pf-box pf-menu">${pfBtn('edit',o.id,'Modifier')}${pfBtn('tog',o.id,o.status=='active'?'Suspendre':'Réactiver')}${pfBtn('adm',o.id,'Choisir le super admin')}</div></details>${vide?pfBtn('delorg',o.id,'Supprimer','d'):''}</div></article>`;
+  }).join('')||'<p class="pf-mut">Aucune entreprise trouvée.</p>';
+}
+async function pfPage(){
+  const vue=pfVue;
+  if(vue=='ent'){
+    const s=[[PFI.ent,ORGS.length,'Entreprises'],[PFI.ok,ORGS.filter(o=>pfEtat(o)[0]!='sus').length,'Actives'],[PFI.usr,ORGS.reduce((t,o)=>t+Number(o.users),0),'Comptes'],[PFI.mai,ORGS.reduce((t,o)=>t+Number(o.houses),0),'Maisons']];
+    return pfCadre(`<div class="pf-stats">${s.map(([i,n,l])=>`<div class="pf-box pf-stat"><i>${pfIco(i)}</i><div><b>${n}</b><span>${l}</span></div></div>`).join('')}</div>
+    <div class="pf-tools"><input id="pfq" type="search" placeholder="Rechercher une entreprise ou un e-mail…" value="${esc(pfQ)}"><div class="pf-chips">${[['all','Toutes'],['act','Actives'],['bientot','Expire bientôt'],['sus','Suspendues']].map(([k,t])=>pfBtn('flt',k,t,pfFlt==k?'on':'')).join('')}</div></div><div id="pfl">${pfListe()}</div>`);
+  }
+  if(vue=='abo')return pfCadre(`<div class="pf-box">${[...ORGS].sort((a,b)=>(pfReste(a)??1e9)-(pfReste(b)??1e9)).map(o=>`<div class="pf-line"><div><b>${esc(o.name)}</b><span class="pf-tag ${pfEtat(o)[0]}">${pfEtat(o)[1]}</span><div class="pf-mut">${esc(o.plan)} · fin : ${pfJour(o.expires_at)}</div></div>${pfBtn('renew',o.id,'Renouveler','p')}</div>`).join('')}</div>`);
+  pfCadre('<p class="pf-mut">Chargement…</p>');
+  const R=await Promise.all(ORGS.map(o=>db.rpc('canal_platform_org_details',{p_org:o.id})));
+  if(vue!=pfVue||!$('pfc'))return;
+  const err=R.find(r=>r.error);if(err)return pfCadre(`<p>${esc(err.error.message)}</p>`);
+  const tout=cle=>R.flatMap((r,i)=>(r.data?.[cle]||[]).map(x=>({...x,org:ORGS[i]})));
+  const U2=tout('users'),noms=Object.fromEntries(U2.map(u=>[u.id,u.name]));
+  const lignes=vue=='usr'?U2.filter(u=>!u.deleted_at).map(u=>`<div class="pf-line"><div><b>${esc(u.name)}</b><div class="pf-mut">${esc(u.email||'—')} · ${esc(u.phone||'—')}</div></div><div class="pf-mut">${esc(u.org.name)} · ${esc(u.role)} · ${u.active?'Actif':'Inactif'}</div></div>`)
+    :tout('activity').sort((a,b)=>String(b.at).localeCompare(String(a.at))).slice(0,100).map(a=>`<div class="pf-line"><div><b>${esc(typeof LN!=='undefined'&&LN[a.action]||a.action)}</b><div class="pf-mut">${esc(a.org.name)} · ${esc(noms[a.user_id]||'—')}</div></div><div class="pf-mut">${new Date(a.at).toLocaleString('fr-FR')}</div></div>`);
+  pfCadre(`<div class="pf-box">${lignes.join('')||'<div class="pf-line">Rien à afficher.</div>'}</div>`);
+}
+document.addEventListener('input',e=>{if(e.target.id=='pfq'){pfQ=e.target.value;$('pfl').innerHTML=pfListe()}});
+
 async function plateforme(){
   const r=await db.rpc('canal_platform_orgs');
   if(r.error){$('main').innerHTML=card('Erreur',esc(r.error.message));return}
-  ORGS=r.data||[];$('main').dataset.tab='p';$('nav').hidden=true;$('acct')?.remove();
-  const j=d=>d?new Date(d).toLocaleDateString('fr-FR'):'Sans limite',b=(a,id,t)=>`<button class="mini" data-po="${a}" data-id="${id}">${t}</button>`;
-  $('main').innerHTML=card('Plateforme · entreprises clientes ('+ORGS.length+')',ORGS.map(o=>row(o.name,`${esc(o.plan)} · ${o.users}/${o.max_users} comptes · ${o.houses} maisons<br>Expire : ${j(o.expires_at)} · ${o.status=='active'?'🟢 Actif':'🔴 Suspendu'}<br>Super admin : ${esc(o.admin_email||'—')}`,
-    b('details',o.id,'Détails')+b('edit',o.id,'Modifier')+b('renew',o.id,'Renouveler')+b('tog',o.id,o.status=='active'?'Suspendre':'Réactiver')+b('adm',o.id,'Super admin')+(!Number(o.users)&&!Number(o.houses)?'<button class="mini" data-po="delorg" data-id="'+o.id+'" style="border-color:#d33;color:#d33">Supprimer</button>':''))).join(''))
-    +'<button class="btn" data-po="new">➕ Nouvelle entreprise</button><button class="btn b" data-reload="1">Actualiser</button><button class="btn b" data-out="1">Se déconnecter</button>';
+  ORGS=r.data||[];await pfPage();
 }
 async function enregistrerOrg(args){
   const r=await db.rpc('canal_platform_save_org',args);
@@ -135,6 +215,8 @@ async function supprimerEntreprise(id){
 }
 function po(a,id){
   if(a=='back')return plateforme();
+  if(a=='vue'){pfVue=id;return pfPage()}
+  if(a=='flt'){pfFlt=id;return pfPage()}
   if(a=='details')return detailsOrg(id);
   if(a=='delorg')return supprimerEntreprise(id);
   const o=ORGS.find(x=>x.id==id)||{},base={p_id:id||null,p_name:o.name,p_plan:o.plan,p_max:o.max_users,p_expires:o.expires_at||null,p_status:o.status||'active'};
