@@ -10,7 +10,7 @@ const badge=(t,c)=>`<span class="sab" style="background:var(--${c})">${esc(t)}</
 const st=document.createElement('style');st.textContent='.sab{display:inline-block;color:#fff;border-radius:99px;font-size:11px;padding:1px 8px;font-weight:700;margin-left:6px;vertical-align:middle}.sa-org small{margin-top:2px}.sa-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.sa-tools .mini{white-space:nowrap}.sa-sec{margin:12px 0 4px;font-size:13px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.4px}.sa-kv{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:14px}.sa-kv small{display:block}';document.head.append(st);
 
 render=function(){
-  if(me?.role!=='SUPER_ADMIN')return R0();
+  if(me?.role!=='SUPER_ADMIN'||String(me?.email||'').toLowerCase()!=='makaladiele@gmail.com')return R0();
   document.body.classList.add('sa');$('nav').hidden=true;draw();
   if(!SA&&!saErr&&!busy)charger();
 };
@@ -62,7 +62,7 @@ async function agir(f,ok){const {error}=await f();if(error)return toast(error.me
 document.addEventListener('input',e=>{if(e.target.id=='saq'&&SA){saQ=e.target.value;$('salist').innerHTML=orgs()}});
 document.addEventListener('close',()=>{saOpen=null},true);
 document.addEventListener('click',async e=>{
-  const b=e.target.closest('button');if(!b||!b.dataset.sa||me?.role!=='SUPER_ADMIN')return;
+  const b=e.target.closest('button');if(!b||!b.dataset.sa||me?.role!=='SUPER_ADMIN'||String(me?.email||'').toLowerCase()!=='makaladiele@gmail.com')return;
   const a=b.dataset.sa,id=b.dataset.id,o=SA?.orgs.find(x=>x.id==id),u=SA?.users.find(x=>x.id==id);
   if(a=='reload'){SA=null;saErr=null;draw();charger()}
   else if(a=='flt'){saF=id;draw()}
