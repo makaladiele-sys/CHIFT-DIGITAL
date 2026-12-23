@@ -183,10 +183,7 @@ dialog{border:1px solid #e0e8f4;border-radius:20px 20px 0 0;box-shadow:0 -12px 4
 
 
 /* Respect du thème sombre déjà géré par l’application */
-:root[data-theme="dark"] body,
-@media(prefers-color-scheme:dark){
-  :root:not([data-theme="light"]) body{background:radial-gradient(ellipse at 82% 0%,rgba(30,111,220,.12),transparent 34%),var(--bg);color:var(--ink)}
-}
+:root[data-theme="dark"] body{background:radial-gradient(ellipse at 82% 0%,rgba(30,111,220,.12),transparent 34%),var(--bg);color:var(--ink)}
 :root[data-theme="dark"] .card,
 :root[data-theme="dark"] #dlg,
 :root[data-theme="dark"] .mini,
