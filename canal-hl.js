@@ -117,7 +117,7 @@ async function plateforme(){
   ORGS=r.data||[];$('main').dataset.tab='p';$('nav').hidden=true;$('acct')?.remove();
   const j=d=>d?new Date(d).toLocaleDateString('fr-FR'):'Sans limite',b=(a,id,t)=>`<button class="mini" data-po="${a}" data-id="${id}">${t}</button>`;
   $('main').innerHTML=card('Plateforme · entreprises clientes ('+ORGS.length+')',ORGS.map(o=>row(o.name,`${esc(o.plan)} · ${o.users}/${o.max_users} comptes · ${o.houses} maisons<br>Expire : ${j(o.expires_at)} · ${o.status=='active'?'🟢 Actif':'🔴 Suspendu'}<br>Super admin : ${esc(o.admin_email||'—')}`,
-    b('details',o.id,'Détails')+b('edit',o.id,'Modifier')+b('renew',o.id,'Renouveler')+b('tog',o.id,o.status=='active'?'Suspendre':'Réactiver')+b('adm',o.id,'Super admin'))).join(''))
+    b('details',o.id,'Détails')+b('edit',o.id,'Modifier')+b('renew',o.id,'Renouveler')+b('tog',o.id,o.status=='active'?'Suspendre':'Réactiver')+b('adm',o.id,'Super admin')+(!Number(o.users)&&!Number(o.houses)?'<button class="mini" data-po="delorg" data-id="'+o.id+'" style="border-color:#d33;color:#d33">Supprimer</button>':''))).join(''))
     +'<button class="btn" data-po="new">➕ Nouvelle entreprise</button><button class="btn b" data-reload="1">Actualiser</button><button class="btn b" data-out="1">Se déconnecter</button>';
 }
 async function enregistrerOrg(args){
@@ -126,9 +126,17 @@ async function enregistrerOrg(args){
   if($('dlg').open)$('dlg').close();
   await plateforme();toast('Enregistré');
 }
+async function supprimerEntreprise(id){
+  const o=ORGS.find(x=>x.id==id);if(!o)return;
+  if(!confirm(`Supprimer définitivement l’entreprise « ${o.name} » (${o.plan}) ?\nCette action est irréversible.`))return;
+  const r=await db.rpc('canal_platform_delete_org',{p_org:id});
+  if(r.error)return toast('Suppression impossible : '+r.error.message);
+  await plateforme();toast('Entreprise supprimée');
+}
 function po(a,id){
   if(a=='back')return plateforme();
   if(a=='details')return detailsOrg(id);
+  if(a=='delorg')return supprimerEntreprise(id);
   const o=ORGS.find(x=>x.id==id)||{},base={p_id:id||null,p_name:o.name,p_plan:o.plan,p_max:o.max_users,p_expires:o.expires_at||null,p_status:o.status||'active'};
   if(a=='renew'){
     const actuel=['standard','pro','entreprise'].includes(o.plan)?o.plan:'standard';
