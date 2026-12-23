@@ -47,9 +47,9 @@ function draw(){
 }
 function detail(id){
   const o=SA.orgs.find(x=>x.id==id);if(!o)return;saOpen=id;const [e,c]=etat(o);
-  const us=usersOf(id).map(u=>`<div class="row"><div><b>${esc(u.name)}</b>${badge(u.role=='ADMIN'?'Admin':'Agent',u.role=='ADMIN'?'violet':'blue')}${u.active?'':badge('Bloqué','orange')}
+  const us=usersOf(id).map(u=>{const master=String(u.email||'').toLowerCase()==='makaladiele@gmail.com';const role=u.role==='SUPER_ADMIN'?'Super Admin':u.role==='ADMIN'?'Admin':'Agent';return `<div class="row"><div><b>${esc(u.name)}</b>${badge(role,u.role==='SUPER_ADMIN'?'green':u.role==='ADMIN'?'violet':'blue')}${u.active?'':badge('Bloqué','orange')}
     <small>${esc(u.email||'—')}${u.phone?' · '+esc(u.phone):''}</small><small>Créé le ${dt(u.created_at)} · dernière connexion : ${dtm(u.last_sign_in_at)}</small></div>
-    <div class="sa-tools"><button class="mini" data-sa="pwd" data-id="${u.id}">Mot de passe</button><button class="mini" data-sa="usr" data-id="${u.id}">${u.active?'Bloquer':'Débloquer'}</button></div></div>`).join('')||'<p>Aucun utilisateur.</p>';
+    <div class="sa-tools">${master?badge('Compte protégé','green'):`<button class="mini" data-sa="deluser" data-id="${u.id}">Supprimer définitivement</button>`}<button class="mini" data-sa="pwd" data-id="${u.id}">Mot de passe</button><button class="mini" data-sa="usr" data-id="${u.id}">${u.active?'Bloquer':'Débloquer'}</button></div></div>`}).join('')||'<p>Aucun utilisateur.</p>';
   document.body.append($('toast'));
   $('dlg').innerHTML=`<h2>${esc(o.name)}${badge(e,c)}</h2>
    <div class="sa-sec">Abonnement</div><div class="sa-kv"><div><small>Plan</small><b>${esc(o.plan||'—')}</b></div><div><small>Comptes</small><b>${o.users_actifs}/${o.max_users}</b></div><div><small>Expire le</small><b>${dt(o.expires_at)}</b></div><div><small>Créée le</small><b>${dt(o.created_at)}</b></div></div>
@@ -76,6 +76,14 @@ document.addEventListener('click',async e=>{
     if(confirm(on?`Suspendre « ${o.name} » ? Ses utilisateurs ne pourront plus se connecter.`:`Réactiver « ${o.name} » ?`))agir(()=>db.rpc('sa_set_org',{p_id:id,p_status:on?'suspended':'active',p_expires:null}),on?'Entreprise suspendue':'Entreprise réactivée');
   }
   else if(a=='usr')agir(()=>db.rpc('sa_set_user_active',{p_id:id,p_active:!u.active}),u.active?'Compte bloqué':'Compte débloqué');
+  else if(a=='deluser'){
+    if(!u||String(u.email||'').toLowerCase()==='makaladiele@gmail.com')return toast('Le compte principal makaladiele@gmail.com est protégé.');
+    if(!confirm(`SUPPRESSION DÉFINITIVE\n\nSupprimer le compte ${u.name} (${u.email}) ?\n\nLa connexion sera supprimée. Les paiements historiques seront conservés et les maisons réattribuées.`))return;
+    const {data,error}=await db.rpc('canal_platform_delete_user',{p_user:id,p_org:u.org_id});
+    if(error)return toast(error.message);
+    if(data?.success){saOpen=null;$('dlg').close();await charger();toast('Compte supprimé définitivement.');}
+    else toast('La suppression n’a pas été confirmée.');
+  }
   else if(a=='pwd'){
     const pw=prompt(`Nouveau mot de passe temporaire pour ${u.name} (8 caractères minimum).\nCommuniquez-le à l’utilisateur, qui le changera dans Plus > Mon compte.`);
     if(pw==null)return;if(pw.length<8)return toast('8 caractères minimum.');
