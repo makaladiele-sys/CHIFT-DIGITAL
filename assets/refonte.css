@@ -99,3 +99,17 @@ dialog{border:1px solid #e0e8f4;border-radius:20px 20px 0 0;box-shadow:0 -12px 4
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 @media print{body{background:#fff}.card{box-shadow:none;border:1px solid #ddd}}
+
+
+/* Écran de connexion et sélecteurs de rôle */
+#main>.card:has(#em){max-width:480px;margin:clamp(28px,9vh,90px) auto;padding:clamp(22px,4vw,34px);border-radius:22px}
+#main>.card:has(#em) h2{font-size:25px;margin-bottom:20px;color:#0b2e60}
+#main>.card:has(#em) input{margin:7px 0;min-height:52px;padding:14px 16px}
+#main>.card:has(#em) .btn{margin-top:12px}
+.roles{border:1px solid #e2eaf5;border-radius:14px;padding:5px;gap:5px;box-shadow:0 4px 14px rgba(10,43,91,.04)}
+.roles button{border-radius:10px;padding:11px 7px;font-weight:700;color:#526987}
+.roles .on{background:linear-gradient(135deg,#0878f4,#075ac3);color:#fff;box-shadow:0 4px 10px rgba(8,104,223,.18)}
+#main>p{color:var(--mut)}
+@media(min-width:900px){
+ #main>.card:has(#em){margin-top:clamp(48px,12vh,130px)}
+}
